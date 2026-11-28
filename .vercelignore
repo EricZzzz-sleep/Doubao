@@ -1,10 +1,10 @@
-# NEVER upload secrets
+# never upload secrets or raw company files
 .env
 .env.*
-out/.secret
-out/cache
-out/users.json
-# not needed at runtime
+out/
+data/
+examples/
+annotations/
 .venv
 .git
 tests

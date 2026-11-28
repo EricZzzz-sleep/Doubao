@@ -8,5 +8,7 @@
 <div style="height:10px"></div>
 <label class="small">Password</label><input name="password" type="password" required>
 <div style="height:14px"></div><button class="btn" style="width:100%">Log in</button></form>
-{% if accounts %}<div class="card small"><b>Demo accounts</b>{% for a in accounts %}<div><code>{{a.email}}</code> / <code>{{a.password}}</code> <span class="mut">{{a.role}}</span></div>{% endfor %}</div>{% endif %}
+{% if accounts %}<div class="card"><b>One-click demo</b><div class="small mut" style="margin-bottom:8px">Judges: pick an account.</div>
+{% for a in accounts %}<form method="post" action="/login" style="margin:6px 0"><input type="hidden" name="email" value="{{a.email}}"><input type="hidden" name="password" value="{{a.password}}"><input type="hidden" name="next" value="{{next}}">
+<button class="btn {{ '' if a.role=='admin' else 'alt' }}" style="width:100%;text-align:left;font-size:14px">{{ 'Admin' if a.role=='admin' else 'Client' }} · <span style="font-weight:400">{{a.label}}</span></button></form>{% endfor %}</div>{% endif %}
 </div>{% endblock %}

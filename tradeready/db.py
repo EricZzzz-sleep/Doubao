@@ -1,5 +1,6 @@
 """SQLite store sitting next to the company's own folder. One file, easy to back up or delete."""
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 
@@ -101,9 +102,36 @@ def facts(con, subject=None, attribute=None, kind=None, include_rejected=False):
     return [dict(r) for r in con.execute(q + " ORDER BY confidence DESC, id", args)]
 
 
-# ---------- human review log (survives rebuilds) ----------
+# ---------- human review log (survives rebuilds and redeploys) ----------
+# Local: out/<company>.reviews.json. Hosted (e.g. Vercel, read-only disk): set KV_REST_API_URL/KV_REST_API_TOKEN
+# (Vercel KV / Upstash Redis integration) and decisions are stored there instead.
+
+def _kv():
+    url = os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL")
+    tok = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN")
+    return (url.rstrip("/"), tok) if url and tok else None
+
+
+def _kv_cmd(*cmd):
+    import urllib.request
+    url, tok = _kv()
+    req = urllib.request.Request(url, data=json.dumps(list(cmd)).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return json.loads(r.read()).get("result")
+
+
+def _kv_key():
+    return f"tradeready:reviews:{config.REVIEWS_PATH.stem.replace('.reviews', '')}"
+
 
 def load_reviews():
+    if _kv():
+        try:
+            raw = _kv_cmd("GET", _kv_key())
+            return json.loads(raw) if raw else {"facts": {}, "flags": {}}
+        except Exception:
+            pass
     if config.REVIEWS_PATH.exists():
         return json.loads(config.REVIEWS_PATH.read_text())
     return {"facts": {}, "flags": {}}
@@ -112,8 +140,15 @@ def load_reviews():
 def save_review(kind, key, status, reviewer, note, when):
     data = load_reviews()
     data.setdefault(kind, {})[key] = {"status": status, "reviewer": reviewer, "note": note, "at": when}
+    body = json.dumps(data, indent=2, ensure_ascii=False)
+    if _kv():
+        try:
+            _kv_cmd("SET", _kv_key(), body)
+            return
+        except Exception:
+            pass
     config.REVIEWS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    config.REVIEWS_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    config.REVIEWS_PATH.write_text(body)
 
 
 def apply_reviews(con):

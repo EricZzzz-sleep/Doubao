@@ -2,16 +2,17 @@
 <span class="src">{% if f.method == 'llm' %}<span class="pill info">AI</span> {% endif %}{% if f.kind == 'claim' %}<span class="pill claim">claim</span> {% endif %}<a href="/doc?id={{ f.doc_id|urlencode }}&q={{ f.value|urlencode }}">{{ f.doc_id.split('/')[-1] }}</a>{% if f.page and f.page > 1 %} p.{{f.page}}{% endif %} · {{ f.method }} {{ '%.0f'|format((f.confidence or 0)*100) }}%{% if f.status == 'verified' %} · <span class="pill verified">verified</span>{% elif f.status == 'rejected' %} · <span class="pill rejected">rejected</span>{% endif %} · <a href="/fact/{{f.id}}">#{{f.id}}</a></span>
 {%- endmacro %}
 {% macro flagrow(f, back) -%}
-<div class="card"><span class="pill {{f.severity}}">{{f.severity}}</span> <span class="pill {{f.status}}">{{f.status}}</span>
-<b>{{ f.title }}</b>
-<div>{{ f.detail }}</div>
-{% if f.recommendation %}<div class="mut">→ {{ f.recommendation }}</div>{% endif %}
-{% if f.evidence %}<div style="margin-top:6px">{% for e in f.evidence %}<div>· {{ e.subject }} <i>{{ e.attribute }}</i> = <b>{{ e.value }}</b> — {{ src(e) }}</div>{% endfor %}</div>{% endif %}
-{% if f.reviewer %}<div class="small mut">Reviewed by {{f.reviewer}} {{f.reviewed_at}}: {{f.note}}</div>{% endif %}
-<form class="inline" method="post" action="/flags/review" style="margin-top:6px;display:block">
+<div class="fl sev-{{f.severity}}" id="{{f.key}}">
+<div><span class="pill {{f.severity}}">{{f.severity}}</span>{% if f.product %} <span class="pill claim">{{f.product}}</span>{% endif %}{% if f.status != 'open' %} <span class="pill {{f.status}}">{{f.status}}</span>{% endif %} <b>{{ f.title }}</b></div>
+<div style="margin-top:4px">{{ f.detail }}</div>
+{% if f.recommendation %}<div class="mut small" style="margin-top:2px">→ {{ f.recommendation }}</div>{% endif %}
+{% if f.evidence %}<details><summary>Evidence ({{ f.evidence|length }} source{{ 's' if f.evidence|length != 1 }})</summary>{% for e in f.evidence %}<div class="small">· {{ e.subject }} <i>{{ e.attribute }}</i> = <b>{{ e.value }}</b> — {{ src(e) }}</div>{% endfor %}</details>{% endif %}
+{% if f.reviewer %}<div class="done">✓ {{f.status}} by {{f.reviewer}} · {{f.reviewed_at}}{% if f.note %} · “{{f.note}}”{% endif %}</div>{% endif %}
+<form method="post" action="/flags/review" class="acts">
 <input type="hidden" name="key" value="{{f.key}}"><input type="hidden" name="back" value="{{back}}">
-<input name="reviewer" placeholder="your name (default: your login)" size="22"> <input name="note" placeholder="note / decision" size="40">
-<button name="decision" value="accepted">Accept risk</button> <button name="decision" value="resolved">Resolved</button>
-<button name="decision" value="dismissed">Not an issue</button> <button name="decision" value="open">Reopen</button>
- · <a href="/flags/explain?key={{f.key|urlencode}}">Explain &amp; draft email (AI)</a></form></div>
+<a class="btn2 pri" href="/flags/explain?key={{f.key|urlencode}}">✉ Explain &amp; draft email</a>
+{% if f.status == 'open' %}<button name="decision" value="resolved">✓ Resolved</button><button name="decision" value="accepted">Accept risk</button><button name="decision" value="dismissed">Not an issue</button>
+<input name="note" placeholder="optional note" style="flex:1;min-width:140px;font-size:13px;padding:4px 8px;border:1px solid #d0d7de;border-radius:6px">
+{% else %}<button name="decision" value="open">Reopen</button>{% endif %}
+</form></div>
 {%- endmacro %}

@@ -42,9 +42,20 @@ def secret_key() -> str:
 # ---------------------------------------------------------------- companies built on this server
 
 def companies() -> dict:
-    """slug -> {data, name}: every company folder the pipeline has built."""
+    """slug -> {data, name}: every company database available (companies.json + any *.sqlite in out/)."""
     p = config.OUT_DIR / "companies.json"
     c = json.loads(p.read_text()) if p.exists() else {}
+    for dbf in sorted(config.OUT_DIR.glob("*.sqlite")):
+        if dbf.stem in c:
+            continue
+        try:
+            con = sqlite3.connect(dbf)
+            row = con.execute("SELECT name FROM parties WHERE role='self'").fetchone()
+            con.close()
+        except sqlite3.Error:
+            continue
+        if row:
+            c[dbf.stem] = {"data": f"data/{dbf.stem}", "name": row[0]}
     for v in c.values():
         if not os.path.isabs(v["data"]):
             v["data"] = str(config.ROOT / v["data"])
@@ -105,8 +116,14 @@ def demo_users():
             continue
         con = sqlite3.connect(db)
         try:
-            for (cust,) in con.execute("SELECT DISTINCT customer FROM products WHERE customer IS NOT NULL "
-                                       "AND pn IN (SELECT DISTINCT product FROM bom_lines)"):
+            from .lexicon import AGREEMENTS, EU
+            home = (con.execute("SELECT country FROM parties WHERE role='self'").fetchone() or [None])[0]
+            export = (set().union(*AGREEMENTS.values()) | EU) - {home}
+            rows = con.execute("SELECT DISTINCT customer, customer_country FROM products WHERE customer IS NOT NULL "
+                               "AND pn IN (SELECT DISTINCT product FROM bom_lines)").fetchall()
+            for cust, cc in rows:
+                if cc not in export:
+                    continue  # a client portal only makes sense for export customers
                 email = f"{_slug(cust.split('(')[0]).split('-')[0]}@client.demo"
                 out[email] = {"role": "client", "company": slug, "customer": cust, "password": client_pw,
                               "label": f"{cust} — customer of {c['name']}"}

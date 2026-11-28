@@ -75,15 +75,20 @@ Demo logins (change with env vars): `admin@tradeready.demo` / `admin-demo`; clie
 (e.g. `brennick@client.demo`, `lindqvist@client.demo`, `detroit@client.demo`). For real use put accounts in `out/users.json`
 or `TR_USERS`: `{"you@co.com": {"role": "admin", "password": "..."}, "buyer@cust.com": {"role": "client", "company": "<slug>", "customer": "<customer name>"}}`.
 
-**Deploy to Vercel** (Vercel has no OCR and a read-only disk, so databases are built first and shipped with the function):
+**Deploy to Vercel (no build step, no OCR tools needed on Vercel):**
 
-```bash
-npm i -g vercel && vercel login
-bash scripts/deploy_vercel.sh --prod
-```
-Set `TR_SECRET`, `TR_ADMIN_PASSWORD`, `TR_CLIENT_PASSWORD` and optionally `TR_LLM_BASE_URL`, `TR_LLM_API_KEY`, `TR_LLM_MODEL`
-in Vercel → Settings → Environment Variables. `.env` is excluded by `.vercelignore`. Review decisions on the deployed demo reset
-when the function cold-starts (use a hosted database for production).
+1. Vercel → *Add New Project* → import this GitHub repo → *Deploy*. That's it: the app runs from the pre-built
+   databases in `deploy/db/` (the Lakeshore example is included).
+2. To show your own company (e.g. Avonbrook), build it once locally (`python -m tradeready.pipeline --data <folder> --ai`),
+   copy `out/<company>.sqlite` into `deploy/db/`, and deploy from your machine with `vercel --prod`
+   (company databases other than the example are git-ignored, so they never land on GitHub).
+3. Optional, in Vercel → Settings → Environment Variables:
+   `TR_SECRET` (any long random string), `TR_ADMIN_PASSWORD`, `TR_CLIENT_PASSWORD`, and for AI `TR_LLM_BASE_URL`,
+   `TR_LLM_API_KEY`, `TR_LLM_MODEL`.
+4. Optional, to keep review decisions across restarts: Vercel → Storage → add **Upstash Redis (KV)** to the project.
+   It sets `KV_REST_API_URL` / `KV_REST_API_TOKEN`, and decisions are stored there automatically.
+
+Only databases are deployed, never the original files (`.vercelignore`); `.env` is never uploaded.
 
 ## How it stays universal
 

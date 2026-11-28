@@ -4,7 +4,13 @@
 <style>
 :root{--ink:#17202a;--mut:#5d6d7e;--line:#e3e7eb;--bg:#f7f8fa;--blk:#b03a2e;--warn:#b9770e;--info:#2e86c1;--ok:#1e8449;--acc:#1f3a5f}
 *{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
-nav{background:var(--acc);color:#fff;padding:10px 20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+nav{background:var(--acc);color:#fff;padding:10px 20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+nav .logo{color:#fff;font-weight:700;font-size:16px}nav .sp{margin-left:auto}.co{font:inherit;font-size:12px;padding:3px 6px;border-radius:6px;border:0}
+.fl{background:#fff;border:1px solid var(--line);border-left:4px solid var(--mut);border-radius:8px;padding:12px 14px;margin:10px 0}
+.fl.sev-blocker{border-left-color:var(--blk)}.fl.sev-warning{border-left-color:var(--warn)}.fl.sev-info{border-left-color:var(--info)}
+.fl .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.fl .acts button,.btn2{font-size:13px;padding:4px 10px;border:1px solid #c9d1d9;background:#fff;border-radius:6px;cursor:pointer;color:var(--ink);text-decoration:none}
+.fl .acts button.pri,.btn2.pri{background:var(--acc);color:#fff;border-color:var(--acc)}.fl details{margin-top:6px}.fl summary{cursor:pointer;font-size:12px;color:var(--mut)}
+.fl .done{font-size:12px;color:var(--mut)}
 nav a{color:#dfe8f2;text-decoration:none}nav a:hover{color:#fff}nav b{color:#fff;margin-right:10px}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#fff;background:var(--mut)}
 .blocker{background:var(--blk)}.warning{background:var(--warn)}.info{background:var(--info)}.ok,.originating,.evidence,.verified,.accepted,.resolved{background:var(--ok)}
@@ -22,14 +28,13 @@ mark{background:#fde68a}form.inline{display:inline}button,select,input{font:inhe
 .bar{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--ok) var(--a),var(--warn) var(--a) var(--b),var(--blk) var(--b))}
 .banner{padding:10px 14px;border-radius:8px;color:#fff;font-weight:600}
 </style></head><body>
-<nav><a href="/dashboard" style="color:#fff"><b>TradeReady</b></a>
-<form method="get" action="/switch" style="margin:0"><select name="company" onchange="this.form.submit()" style="font-size:12px">
-{% for slug, c in companies.items() %}<option value="{{slug}}" {% if slug==current %}selected{% endif %}>{{c.name}}</option>{% endfor %}</select></form>
-<a href="/dashboard">Dashboard</a><a href="/admin">Evidence</a><a href="/documents">Documents</a>
-<a href="/flags">Review queue {% if open_blockers %}<span class="pill blocker">{{open_blockers}}</span>{% endif %}</a>
-{% for pn in nav_trade %}<a href="/product/{{pn}}">{{pn}}</a>{% endfor %}
-{% if nav_certs or nav_trade %}<a href="/certificate">{{agreement}} certificate</a>{% endif %}
-{% for pn in nav_dpp %}<a href="/dpp/{{pn}}?view=internal">Passport {{pn}}</a>{% endfor %}
-<a href="/ask">Ask {% if ai %}AI{% else %}(AI off){% endif %}</a><a href="/docs">API</a>
-<span style="margin-left:auto" class="small">{{ user.email if user else '' }} · <a href="/logout">Log out</a></span></nav>
+<nav><a href="/dashboard" class="logo">TradeReady</a>
+{% if companies|length > 1 %}<form method="get" action="/switch" style="margin:0"><select name="company" onchange="this.form.submit()" class="co">
+{% for slug, c in companies.items() %}<option value="{{slug}}" {% if slug==current %}selected{% endif %}>{{c.name}}</option>{% endfor %}</select></form>{% endif %}
+<a href="/dashboard">Dashboard</a>
+<a href="/flags">Review {% if open_blockers %}<span class="pill blocker">{{open_blockers}}</span>{% endif %}</a>
+{% if nav_certs or nav_trade %}<a href="/certificate">Certificate</a>{% endif %}
+<a href="/ask">Ask{% if not ai %} (AI off){% endif %}</a>
+<a href="/documents">Documents</a>
+<span class="sp small">{{ user.email if user else '' }} · <a href="/logout">Log out</a></span></nav>
 <main>{% block body %}{% endblock %}</main></body></html>

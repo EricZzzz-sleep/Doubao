@@ -53,7 +53,7 @@ async def gate(request: Request, call_next):
     slug = (user or {}).get("company") or request.session.get("company") or request.query_params.get("company") \
         or _default_company()
     c = auth.companies().get(slug)
-    if c and Path(c["data"]).resolve() != config.DATA_DIR.resolve():
+    if c and Path(c["data"]).name.lower() != config.DATA_DIR.name.lower():
         config.set_data_dir(c["data"])
     request.state.company = slug
     if _is_public(request):
@@ -164,10 +164,11 @@ def switch(request: Request, company: str):
 def dash(request: Request):
     with db.connect() as con:
         s = dashboard.admin_stats(con)
+        nxt = [f for f in _flags(con, status="open") if f["severity"] == "blocker"][:5]
     for p in s["products"]:
         if p["kind"] == "trade":
             p["bar"] = dashboard.svg_bar(p["segs"], p["total"])
-    return render(request, "dashboard.html", s=s, labels=dashboard.STATUS_LABEL, colors=dashboard.STATUS_COLOR,
+    return render(request, "dashboard.html", s=s, labels=dashboard.STATUS_LABEL, colors=dashboard.STATUS_COLOR, next=nxt,
                   config_as_of=config.AS_OF)
 
 
@@ -226,7 +227,8 @@ def doc(request: Request, id: str, page: int = 1, q: str = ""):
             pages = [(r["page"], r["text"]) for r in con.execute(
                 "SELECT page, text FROM pages WHERE doc_id=? ORDER BY page", (id,))]
         fs = [dict(r) for r in con.execute("SELECT * FROM facts WHERE doc_id=? ORDER BY page, id", (id,))]
-    return render(request, "doc.html", d=dict(d), pages=pages, facts=fs, q=q, page=page,
+    has_file = file_path(id).exists() and d["status"] != "sensitive"
+    return render(request, "doc.html", d=dict(d), pages=pages, facts=fs, q=q, page=page, has_file=has_file,
                   is_image=id.lower().endswith((".jpg", ".jpeg", ".png")), is_pdf=id.lower().endswith(".pdf"))
 
 
@@ -237,6 +239,9 @@ def raw(id: str):
     if not d or d["status"] == "sensitive":
         raise HTTPException(404)
     p = file_path(id)
+    if not p.exists():  # hosted demo ships databases only, not the original files
+        return HTMLResponse("<p style='font:14px system-ui;padding:20px'>The original file is not stored on this "
+                            "hosted demo; its extracted text and facts are shown on the document page.</p>")
     return FileResponse(p, media_type=mimetypes.guess_type(p.name)[0] or "application/octet-stream")
 
 

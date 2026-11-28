@@ -4,9 +4,8 @@
       "src": "api/index.py",
       "use": "@vercel/python",
       "config": {
-        "maxLambdaSize": "60mb",
-        "includeFiles": ["tradeready/**", "out/*.sqlite", "out/companies.json", "out/*.reviews.json",
-                         "examples/**", "data/**", "annotations/**", "tradeready.json"]
+        "maxLambdaSize": "50mb",
+        "includeFiles": ["tradeready/**", "deploy/db/*.sqlite", "tradeready.json"]
       }
     }
   ],

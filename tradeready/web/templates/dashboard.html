@@ -34,6 +34,11 @@ svg text{font-family:inherit}
     <div class="small mut">{{ s.parties.get('supplier',0) }} suppliers · {{ s.parties.get('customer',0) }} customers learned from the files</div></div>
 </div>
 
+{% if next %}<h2>Do next</h2>
+<div class="card" style="padding:6px 16px">{% for f in next %}<div style="display:flex;gap:10px;align-items:center;padding:8px 0;{% if not loop.last %}border-bottom:1px solid var(--line){% endif %}">
+<span class="pill blocker">{{loop.index}}</span><div style="flex:1"><b>{{f.title}}</b><div class="small mut">{{f.recommendation}}</div></div>
+<a class="btn2 pri" href="/flags/explain?key={{f.key|urlencode}}">✉ Draft email</a><a class="btn2" href="/flags?status=open#{{f.key}}">Review</a></div>{% endfor %}</div>{% endif %}
+
 <h2>Readiness by product</h2>
 <table><tr><th>Product</th><th>Customer</th><th>Needs</th><th>Status</th><th>Blockers</th><th></th></tr>
 {% for p in s.products %}<tr>

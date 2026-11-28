@@ -10,8 +10,7 @@ certificate or sends an EU Digital Product Passport. The company keeps its data;
 <div class="card"><b>For their customers (client)</b><p class="small mut">Only their own products: certificate readiness and HS code for CUSMA goods, and the Digital Product Passport for EU goods. No internal notes, no other customers.</p></div>
 <div class="card"><b>Universal</b><p class="small mut">No company-specific code. Running on {{companies|length}} different manufacturers right now: {% for s,c in companies.items() %}{{c.name}}{% if not loop.last %}, {% endif %}{% endfor %}.</p></div>
 </div>
-{% if accounts %}<h2>Demo accounts</h2><div class="card"><table><tr><th>Login</th><th>Password</th><th>Role</th><th></th></tr>
-{% for a in accounts %}<tr><td><code>{{a.email}}</code></td><td><code>{{a.password}}</code></td><td>{{a.role}}</td><td class="small mut">{{a.label}}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if accounts %}<p class="small mut">Demo: open either portal and pick a one-click account.</p>{% endif %}
 {% if passports %}<h2>Public Digital Product Passports (what a QR code opens)</h2><div class="grid">
 {% for p in passports %}<div class="card"><a href="/dpp/{{p.pn}}?company={{p.slug}}"><b>{{p.pn}}</b></a> <span class="small mut">· {{p.company}}</span><br>
 <a class="small" href="/dpp/{{p.pn}}?company={{p.slug}}&lang=fr">Français</a></div>{% endfor %}</div>{% endif %}
