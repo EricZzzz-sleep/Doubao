@@ -22,11 +22,14 @@ mark{background:#fde68a}form.inline{display:inline}button,select,input{font:inhe
 .bar{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--ok) var(--a),var(--warn) var(--a) var(--b),var(--blk) var(--b))}
 .banner{padding:10px 14px;border-radius:8px;color:#fff;font-weight:600}
 </style></head><body>
-<nav><b>TradeReady · {{ company }}</b>
-<a href="/">Overview</a><a href="/documents">Documents</a>
+<nav><a href="/dashboard" style="color:#fff"><b>TradeReady</b></a>
+<form method="get" action="/switch" style="margin:0"><select name="company" onchange="this.form.submit()" style="font-size:12px">
+{% for slug, c in companies.items() %}<option value="{{slug}}" {% if slug==current %}selected{% endif %}>{{c.name}}</option>{% endfor %}</select></form>
+<a href="/dashboard">Dashboard</a><a href="/admin">Evidence</a><a href="/documents">Documents</a>
 <a href="/flags">Review queue {% if open_blockers %}<span class="pill blocker">{{open_blockers}}</span>{% endif %}</a>
 {% for pn in nav_trade %}<a href="/product/{{pn}}">{{pn}}</a>{% endfor %}
 {% if nav_certs or nav_trade %}<a href="/certificate">{{agreement}} certificate</a>{% endif %}
 {% for pn in nav_dpp %}<a href="/dpp/{{pn}}?view=internal">Passport {{pn}}</a>{% endfor %}
-<a href="/ask">Ask {% if ai %}AI{% else %}(AI off){% endif %}</a><a href="/docs">API</a></nav>
+<a href="/ask">Ask {% if ai %}AI{% else %}(AI off){% endif %}</a><a href="/docs">API</a>
+<span style="margin-left:auto" class="small">{{ user.email if user else '' }} · <a href="/logout">Log out</a></span></nav>
 <main>{% block body %}{% endblock %}</main></body></html>

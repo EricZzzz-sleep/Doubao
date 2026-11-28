@@ -1,0 +1,19 @@
+{% extends "public_base.html" %}{% block body %}
+<h1>Turn a manufacturer's paperwork mountain into evidence a customs broker and an EU buyer can trust.</h1>
+<p class="mut" style="max-width:780px">Only 38&nbsp;% of U.S. imports from Canada used CUSMA in 2024, even though 94&nbsp;% qualified for duty-free entry (RBC Economics, 2025).
+The barrier is paperwork. TradeReady reads a company's whole folder (invoices, mill certificates, supplier declarations, BOMs, emails, scans; English, French, Spanish),
+learns who its suppliers and customers are, traces every input to its origin with the source page, and flags what is missing before anyone signs a CUSMA
+certificate or sends an EU Digital Product Passport. The company keeps its data; people approve what the AI proposes.</p>
+<p><a class="btn" href="/login?next=/dashboard">Admin portal</a> &nbsp; <a class="btn alt" href="/login?next=/client">Client portal</a></p>
+<div class="grid">
+<div class="card"><b>For the manufacturer (admin)</b><p class="small mut">Dashboard, review queue, origin per input and per lot, regional value content range, HS suggestions, draft certificate that refuses to say "ready" while blockers are open, AI explanations and draft supplier emails, Ask your documents.</p></div>
+<div class="card"><b>For their customers (client)</b><p class="small mut">Only their own products: certificate readiness and HS code for CUSMA goods, and the Digital Product Passport for EU goods. No internal notes, no other customers.</p></div>
+<div class="card"><b>Universal</b><p class="small mut">No company-specific code. Running on {{companies|length}} different manufacturers right now: {% for s,c in companies.items() %}{{c.name}}{% if not loop.last %}, {% endif %}{% endfor %}.</p></div>
+</div>
+{% if accounts %}<h2>Demo accounts</h2><div class="card"><table><tr><th>Login</th><th>Password</th><th>Role</th><th></th></tr>
+{% for a in accounts %}<tr><td><code>{{a.email}}</code></td><td><code>{{a.password}}</code></td><td>{{a.role}}</td><td class="small mut">{{a.label}}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if passports %}<h2>Public Digital Product Passports (what a QR code opens)</h2><div class="grid">
+{% for p in passports %}<div class="card"><a href="/dpp/{{p.pn}}?company={{p.slug}}"><b>{{p.pn}}</b></a> <span class="small mut">· {{p.company}}</span><br>
+<a class="small" href="/dpp/{{p.pn}}?company={{p.slug}}&lang=fr">Français</a></div>{% endfor %}</div>{% endif %}
+<p class="small mut">K-Dub Hacks 2026 · Track 2 "Your Data, Working for You" · AI {{ 'on' if ai else 'off' }} · All companies shown are fictitious.</p>
+{% endblock %}

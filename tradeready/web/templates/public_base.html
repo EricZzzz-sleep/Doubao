@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}TradeReady{% endblock %}</title>
+<style>
+:root{--ink:#191919;--mut:#666;--line:#e7e7e7;--bg:#f9f9f9;--acc:#1f3a5f;--blue:#257de0;--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--acc);color:#fff;padding:12px 24px;display:flex;gap:18px;align-items:center}
+header a{color:#dfe8f2;text-decoration:none}header b{font-size:17px}.sp{margin-left:auto}
+main{max-width:1080px;margin:0 auto;padding:28px 20px}h1{font-size:30px;line-height:1.2;margin:8px 0 12px}h2{font-size:19px;margin:28px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.btn{display:inline-block;background:var(--acc);color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;border:0;cursor:pointer;font-size:15px}
+.btn.alt{background:#fff;color:var(--acc);border:1px solid var(--acc)}.mut{color:var(--mut)}.small{font-size:13px}
+input{font:inherit;padding:9px 10px;border:1px solid #c2c2c2;border-radius:6px;width:100%}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:13px}
+.pill{display:inline-block;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:700}
+.ok{background:#e3f6e6;color:#006c10}.no{background:#fde8e8;color:#a32020}.wait{background:#fff4d6;color:#7a5200}
+</style></head><body>
+<header><b>TradeReady</b><span class="small">trade-ready evidence for small manufacturers</span>
+<span class="sp"></span>{% if user %}<span class="small">{{user.email}}</span> <a href="/logout">Log out</a>{% else %}<a href="/login">Log in</a>{% endif %}
+<a href="{{github}}">GitHub</a></header>
+<main>{% block body %}{% endblock %}</main></body></html>

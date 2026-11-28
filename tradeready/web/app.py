@@ -14,13 +14,58 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from .. import analysis, config, db, llm, rules
+from starlette.middleware.sessions import SessionMiddleware
+
+from .. import analysis, auth, config, dashboard, db, llm, rules
 from ..ingest import file_path
 from ..profile import Profile
 
 HERE = Path(__file__).parent
-app = FastAPI(title="TradeReady: trade evidence for small manufacturers", version="0.2")
+app = FastAPI(title="TradeReady: trade evidence for small manufacturers", version="0.3")
 tpl = Jinja2Templates(directory=str(HERE / "templates"))
+GITHUB = "https://github.com/EricZzzz-sleep/doubao"
+
+
+# ------------------------------------------------------------------ access control
+# public: landing, login, buyer view of passports (QR codes)  ·  client: their portal  ·  admin: everything
+
+def _default_company():
+    cs = auth.companies()
+    want = config.DATA_DIR.name.lower()
+    for slug, c in cs.items():
+        if Path(c["data"]).name.lower() == want:
+            return slug
+    return next(iter(cs), None)
+
+
+def _is_public(request: Request) -> bool:
+    p = request.url.path
+    if p in ("/", "/login", "/logout", "/health", "/favicon.ico"):
+        return True
+    if p.startswith("/dpp/") and request.query_params.get("view", "public") != "internal":
+        return True
+    return p.startswith("/api/dpp/")
+
+
+@app.middleware("http")
+async def gate(request: Request, call_next):
+    user = request.session.get("user")
+    slug = (user or {}).get("company") or request.session.get("company") or request.query_params.get("company") \
+        or _default_company()
+    c = auth.companies().get(slug)
+    if c and Path(c["data"]).resolve() != config.DATA_DIR.resolve():
+        config.set_data_dir(c["data"])
+    request.state.company = slug
+    if _is_public(request):
+        return await call_next(request)
+    if not user:
+        return RedirectResponse(f"/login?next={request.url.path}", status_code=303)
+    if user["role"] == "client" and not request.url.path.startswith("/client"):
+        return RedirectResponse("/client", status_code=303)
+    return await call_next(request)
+
+
+app.add_middleware(SessionMiddleware, secret_key=auth.secret_key(), same_site="lax", max_age=60 * 60 * 12)
 SEV_ORDER = "CASE severity WHEN 'blocker' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END"
 
 
@@ -47,7 +92,8 @@ def _flags(con, product=None, status=None):
 def render(request, name, **ctx):
     with db.connect() as con:
         prof = Profile(con)
-        ctx.update(
+        ctx.update(user=request.session.get("user"), companies=auth.companies(), current=request.state.company,
+                   github=GITHUB,
             open_blockers=con.execute("SELECT COUNT(*) FROM flags WHERE severity='blocker' AND status='open'").fetchone()[0],
             nav_trade=analysis.trade_products(con), nav_dpp=analysis.passport_products(con),
             nav_certs=list(analysis.outgoing_certs(con)), company=prof.self_name or config.DATA_DIR.name,
@@ -58,6 +104,86 @@ def render(request, name, **ctx):
 # ------------------------------------------------------------------ pages
 
 @app.get("/", response_class=HTMLResponse)
+def landing(request: Request):
+    cs = auth.companies()
+    return tpl.TemplateResponse(request, "landing.html", {
+        "user": request.session.get("user"), "companies": cs, "github": GITHUB,
+        "accounts": auth.demo_accounts_for_display(), "ai": llm.available(),
+        "passports": _public_passports(cs)})
+
+
+def _public_passports(cs):
+    out = []
+    for slug, c in cs.items():
+        db_path = config.OUT_DIR / f"{slug}.sqlite"
+        if db_path.exists():
+            with db.connect(db_path) as con:
+                for r in con.execute("SELECT pn, customer_country FROM products"):
+                    if r["customer_country"] in analysis.EU:
+                        out.append({"slug": slug, "pn": r["pn"], "company": c["name"]})
+    return out
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "companies": list(auth.companies())}
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "", error: str = ""):
+    return tpl.TemplateResponse(request, "login.html", {"next": next, "error": error, "user": None,
+                                                        "accounts": auth.demo_accounts_for_display(), "github": GITHUB})
+
+
+@app.post("/login")
+def login(request: Request, email: str = Form(...), password: str = Form(...), next: str = Form("")):
+    u = auth.authenticate(email, password)
+    if not u:
+        return RedirectResponse("/login?error=1", status_code=303)
+    request.session["user"] = u
+    if u["role"] == "client":
+        return RedirectResponse("/client", status_code=303)
+    return RedirectResponse(next if next.startswith("/") and next not in ("/login", "/") else "/dashboard",
+                            status_code=303)
+
+
+@app.get("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse("/", status_code=303)
+
+
+@app.get("/switch")
+def switch(request: Request, company: str):
+    if company in auth.companies():
+        request.session["company"] = company
+    return RedirectResponse("/dashboard", status_code=303)
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dash(request: Request):
+    with db.connect() as con:
+        s = dashboard.admin_stats(con)
+    for p in s["products"]:
+        if p["kind"] == "trade":
+            p["bar"] = dashboard.svg_bar(p["segs"], p["total"])
+    return render(request, "dashboard.html", s=s, labels=dashboard.STATUS_LABEL, colors=dashboard.STATUS_COLOR,
+                  config_as_of=config.AS_OF)
+
+
+@app.get("/client", response_class=HTMLResponse)
+def client(request: Request):
+    u = request.session["user"]
+    if u["role"] != "client":
+        return RedirectResponse("/dashboard", status_code=303)
+    with db.connect() as con:
+        items = dashboard.client_view(con, u["customer"])
+        maker = Profile(con).self_name
+    return tpl.TemplateResponse(request, "client.html", {"user": u, "items": items, "maker": maker,
+                                                         "github": GITHUB, "slug": request.state.company})
+
+
+@app.get("/admin", response_class=HTMLResponse)
 def home(request: Request):
     with db.connect() as con:
         docs = [dict(r) for r in con.execute("SELECT status, COUNT(*) n FROM documents GROUP BY status ORDER BY n DESC")]
@@ -132,8 +258,9 @@ def flags(request: Request, status: str = "open", product: str | None = None):
 
 
 @app.post("/flags/review")
-def review_flag(key: str = Form(...), decision: str = Form(...), note: str = Form(""),
-                reviewer: str = Form("reviewer"), back: str = Form("/flags")):
+def review_flag(request: Request, key: str = Form(...), decision: str = Form(...), note: str = Form(""),
+                reviewer: str = Form(""), back: str = Form("/flags")):
+    reviewer = reviewer or request.session["user"]["email"]
     now = datetime.now().isoformat(timespec="seconds")
     with db.connect() as con:
         con.execute("UPDATE flags SET status=?, reviewer=?, note=?, reviewed_at=? WHERE key=?",
@@ -157,8 +284,9 @@ def explain(request: Request, key: str):
 
 
 @app.post("/facts/review")
-def review_fact(id: int = Form(...), decision: str = Form(...), note: str = Form(""),
-                reviewer: str = Form("reviewer"), back: str = Form("/")):
+def review_fact(request: Request, id: int = Form(...), decision: str = Form(...), note: str = Form(""),
+                reviewer: str = Form(""), back: str = Form("/")):
+    reviewer = reviewer or request.session["user"]["email"]
     now = datetime.now().isoformat(timespec="seconds")
     with db.connect() as con:
         r = con.execute("SELECT key FROM facts WHERE id=?", (id,)).fetchone()

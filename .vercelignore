@@ -1,0 +1,14 @@
+# NEVER upload secrets
+.env
+.env.*
+out/.secret
+out/cache
+out/users.json
+# not needed at runtime
+.venv
+.git
+tests
+scripts
+docs
+**/__pycache__
+*.zip

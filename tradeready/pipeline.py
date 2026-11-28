@@ -32,6 +32,9 @@ def build(data=None, reset=True, verbose=True, ai=False):
                 print("ai crawler skipped: no TR_LLM_BASE_URL / TR_LLM_API_KEY")
         db.apply_reviews(con)
         rules.run(con, verbose)
+        from .auth import register_company
+        name = profile.Profile(con).self_name or config.DATA_DIR.name
+        register_company(config.DB_PATH.stem, config.DATA_DIR, name)
     if verbose:
         print(f"done in {time.time() - t:.1f}s  ->  {config.DB_PATH}")
 

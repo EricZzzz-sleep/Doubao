@@ -10,7 +10,7 @@
 {% if f.reviewer %}<div class="small mut">Reviewed by {{f.reviewer}} {{f.reviewed_at}}: {{f.note}}</div>{% endif %}
 <form class="inline" method="post" action="/flags/review" style="margin-top:6px;display:block">
 <input type="hidden" name="key" value="{{f.key}}"><input type="hidden" name="back" value="{{back}}">
-<input name="reviewer" placeholder="your name" size="10" required> <input name="note" placeholder="note / decision" size="40">
+<input name="reviewer" placeholder="your name (default: your login)" size="22"> <input name="note" placeholder="note / decision" size="40">
 <button name="decision" value="accepted">Accept risk</button> <button name="decision" value="resolved">Resolved</button>
 <button name="decision" value="dismissed">Not an issue</button> <button name="decision" value="open">Reopen</button>
  · <a href="/flags/explain?key={{f.key|urlencode}}">Explain &amp; draft email (AI)</a></form></div>

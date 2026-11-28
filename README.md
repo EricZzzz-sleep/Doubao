@@ -61,6 +61,30 @@ TR_LLM_MODEL=model-name
 - **Ask your documents**: questions answered only from stored facts, with `[#fact]` citations. Retrieval follows product → BOM → lots, so "where was the aluminium in AMB-230 cast?" names every lot.
 - Sensitive, junk, duplicate and superseded files are never sent to the model. Responses are cached, so rebuilds are free and demos repeatable.
 
+## Website, portals and deployment
+
+| URL | Who | What |
+|---|---|---|
+| `/` | public | Project page, demo logins, public passports |
+| `/dashboard` | admin | KPIs, readiness by product, origin value bars, RVC ranges, passport completeness, issues by type, supplier table, company switcher |
+| `/flags`, `/product/…`, `/certificate`, `/ask`, … | admin | Evidence review, certificate draft, AI explanations, Ask |
+| `/client` | client | Only that customer's products: certificate readiness, proposed HS code, passport link |
+| `/dpp/<product>` | public | Buyer view of a passport (what the QR code opens); conflicts hidden until resolved |
+
+Demo logins (change with env vars): `admin@tradeready.demo` / `admin-demo`; clients `<customer>@client.demo` / `client-demo`
+(e.g. `brennick@client.demo`, `lindqvist@client.demo`, `detroit@client.demo`). For real use put accounts in `out/users.json`
+or `TR_USERS`: `{"you@co.com": {"role": "admin", "password": "..."}, "buyer@cust.com": {"role": "client", "company": "<slug>", "customer": "<customer name>"}}`.
+
+**Deploy to Vercel** (Vercel has no OCR and a read-only disk, so databases are built first and shipped with the function):
+
+```bash
+npm i -g vercel && vercel login
+bash scripts/deploy_vercel.sh --prod
+```
+Set `TR_SECRET`, `TR_ADMIN_PASSWORD`, `TR_CLIENT_PASSWORD` and optionally `TR_LLM_BASE_URL`, `TR_LLM_API_KEY`, `TR_LLM_MODEL`
+in Vercel → Settings → Environment Variables. `.env` is excluded by `.vercelignore`. Review decisions on the deployed demo reset
+when the function cold-starts (use a hosted database for production).
+
 ## How it stays universal
 
 | Problem | How it's solved without company-specific code |
