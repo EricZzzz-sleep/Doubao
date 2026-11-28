@@ -1,0 +1,4 @@
+{
+  "_about": "Project-wide defaults. Put a tradeready.json inside a company folder to override per company.",
+  "exclude_patterns": ["participant faq", "k-dub hacks 2026 · nov", "two challenge tracks"]
+}

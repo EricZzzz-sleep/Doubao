@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% from "_macros.html" import src %}
+
+{% block title %}{{T.title}} · {{d.product.pn}}{% endblock %}
+{% block body %}
+<div style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap">
+<div><h1>{{T.title}} · {{d.product.pn}}</h1>
+<p class="mut">{{d.product.name}} · {{ short(d.product.customer) }} {{d.product.customer_pn or ''}}</p>
+<p class="small"><a href="?lang=en&view={{view}}">English</a> · <a href="?lang=fr&view={{view}}">Français</a> ·
+<a href="?lang={{lang}}&view=public">{{T.public}}</a> · <a href="?lang={{lang}}&view=internal">{{T.internal}}</a></p></div>
+<div style="width:150px;text-align:center">{{ qr|safe }}<div class="small mut">{{url}}</div></div></div>
+<table><tr><th style="width:24%">{{T.field}}</th><th>{{T.value}}</th><th style="width:14%">{{T.status}}</th>{% if view=='internal' %}<th>{{T.src}}</th>{% endif %}</tr>
+{% for f in d.fields %}{% set fl = dpp_flags.get(f.key) %}<tr>
+<td><b>{{ f[lang] }}</b></td>
+<td>{% if view=='public' and f.status in ['conflict','gap'] and not (fl and fl.status in ['resolved','accepted']) %}<i class="mut">{{T.pending}}</i>
+{% else %}{{f.value}}{% endif %}
+{% if view=='internal' and f.note %}<div class="small" style="color:var(--blk)">{{f.note}}</div>{% endif %}
+{% if view=='internal' and f.draft is not none and f.draft|string != f.value %}<div class="small mut">{{T.draft}}: {{f.draft}}</div>{% endif %}</td>
+<td><span class="pill {{f.status}}">{{f.status}}</span>{% if fl %}<div class="small"><a href="/flags?status=all">flag: {{fl.status}}</a></div>{% endif %}</td>
+{% if view=='internal' %}<td>{% for s in f.sources %}<div>{{ src(s) }}</div>{% endfor %}</td>{% endif %}</tr>{% endfor %}</table>
+{% if view=='internal' %}<h2>{{T.lots}}</h2><table><tr><th>Lot</th><th>Input</th><th>Origin</th><th>Recycled %</th><th>kg CO2e/kg</th></tr>
+{% for l in d.lots %}<tr><td>{{l.lot}}</td><td>{{l.input}}</td><td>{{l.country or "no mill certificate"}}</td><td>{{l.recycled if l.recycled is not none else '—'}}</td><td>{{l.co2 or '—'}}</td></tr>{% endfor %}</table>{% endif %}
+<p class="small mut">Every value links to the document it came from. Fields with open conflicts are hidden from buyers until a person resolves them.</p>
+{% endblock %}

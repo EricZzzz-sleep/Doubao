@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% from "_macros.html" import src %}{% block body %}
+<h1>Ask your documents</h1>
+<form><input name="q" value="{{q}}" size="80" placeholder="e.g. Where was the aluminium in our EU product cast? Which inputs have no origin proof?"> <button>Ask</button></form>
+<p class="small mut">Answers come only from extracted facts, with citations. {% if not ai %}AI is off: set TR_LLM_BASE_URL and TR_LLM_API_KEY in .env.{% endif %}</p>
+{% if out %}<div class="card"><p>{{out.answer}}</p>{% if out.confidence %}<span class="pill info">{{out.confidence}} confidence</span>{% endif %}</div>
+<h2>Cited facts</h2>{% for f in out.facts %}<div>· <b>#{{f.id}}</b> {{f.subject}} <i>{{f.attribute}}</i> = {{f.value}} — {{ src(f) }}</div>{% else %}<p class="mut">No citations.</p>{% endfor %}{% endif %}
+{% endblock %}

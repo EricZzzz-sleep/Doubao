@@ -7,5 +7,5 @@ openpyxl>=3.1
 qrcode>=7.4
 mcp>=1.2
 pytest>=8
-# optional AI layer
-# anthropic>=0.40
+openai>=1.40          # optional generative AI layer (any OpenAI-compatible endpoint)
+reportlab>=4.0       # only for examples/make_lakeshore.py

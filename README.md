@@ -1,67 +1,88 @@
-# Doubao · Avonbrook trade evidence
+# TradeReady · from a paperwork mountain to trade-ready evidence
 
 **K-Dub Hacks 2026 · Track 2: Your Data, Working for You**
 
-Avonbrook's customer Brennick asked for a CUSMA certificate, and sales replied "we'll have it this week."
-This tool reads Avonbrook's whole messy data room (193 files: PDFs, scans, photos, spreadsheets, emails, in
-English, French and Spanish) and builds the **evidence behind that certificate, part by part**. It catches what a
-customs auditor would catch, then **reuses the same verified data** for an EU Digital Product Passport for the
-AMB-230. Prove it once, reuse it twice.
+Only 38 % of U.S. imports from Canada went in under CUSMA in 2024, even though the duty-free list covered about
+94 % of Canadian exports (RBC Economics, 2025). Small manufacturers skip the rules-of-origin paperwork because the
+evidence is buried in invoices, mill certificates, emails and spreadsheets, in two or three languages.
 
-> Avonbrook and everything in its data room are fictitious, created by FEWA Group for K-Dub Hacks 2026.
+**TradeReady turns any small manufacturer's folder into trade-ready evidence.** Point it at a folder of
+everything (plus the company website), and it works out who the company is, who its suppliers and customers are,
+what each file is, and what it proves, then shows what's missing before anyone signs a certificate or sends an
+EU Digital Product Passport.
 
-## What it does
+It is **not tied to one company**. The same code runs on the sponsor's Avonbrook data room and on
+`examples/lakeshore_fabrication`, a second invented manufacturer with different file names, column headers in
+English and French, a Spanish supplier certificate and different problems. Both are covered by the tests.
 
-| Step | What happens | Where |
-|---|---|---|
-| 1. Ingest | Text per page from every file; tesseract OCR for scans and photos (41 files) | `avon/ingest.py` |
-| 2. Classify | Document type and language by **content, not filename**; junk, duplicates, superseded revisions and the **HR file marked DO NOT SHARE are excluded** | `avon/classify.py` |
-| 3. Extract | ~460 typed facts, each with **file, page, snippet, confidence, method** | `avon/extract.py` |
-| 4. Analyse | Origin per BOM input at **lot/heat level**, regional value content **as a range**, indicative tariff-shift test, HS suggestions with reasoning | `avon/analysis.py` |
-| 5. Flag | 30+ explainable flags from plain-code rules (blocker / warning / info) | `avon/rules.py` |
-| 6. Review | A person accepts, resolves or dismisses each flag and verifies facts; decisions survive rebuilds | web UI, `reviews.json` |
-| 7. Outputs | Product origin tracker · draft CUSMA certificate (refuses to say "ready" with open blockers) · DPP page with QR, EN/FR, buyer vs internal view · JSON API · MCP server | `avon/web`, `avon/mcp_server.py` |
+```
+ 1 kitchen sink          2 crawlers (rules + AI)       3 typed facts               4 collections          5 front door
+ folder + website  ──►   read · OCR · classify   ──►   value + file + page   ──►   products · BOMs   ──►  web UI · JSON API
+ any names, EN/FR/ES     who wrote it? what is it?     + quote + confidence        lots · certificates    MCP server · Ask AI
+                                                       evidence vs claim           flags (human review)
+```
 
-## What it catches (on the sponsor data)
-
-- **AMB-240 gusset (38 % of material cost):** internal records, a packing-slip stamp and the metal-content declaration all
-  say Canada. The distributor's own declaration says "various / unknown" and the carton's "MADE IN" label is torn
-  off. → *blocker*. Its HS heading matches the finished part, so it also decides the tariff-shift test.
-- **Substitute bolts:** "Kestwood late - kits from Bayline": 2,500 uncertified bolt kits went into production in place of the US-certified ones.
-- **Certificate APW-CUSMA-2026-01:** HS code blank for AMB-240, signed by sales as "just a form", blanket period runs to Aug 2027 while every supplier certificate ends Dec 2026.
-- **HS conflict:** customer PO 8431.39 vs invoices 7326.90; both shown with reasoning, a person decides.
-- **AMB-230 passport:** aluminium lot 26-0611 was cast in the UAE (0 % recycled, 8.6 kg CO2e/kg) while the draft, website and product overview say "Québec"; mass typo 1.24 vs 1.42 kg; supplier ISO certificate expired; CSA W47.1 covers steel only.
-- **Evidence coverage:** mill test reports exist for 1 of 5 plate heats and 1 of 4 tube heats.
-- Plus: ERP BOM stuck at Rev B, two BOM suppliers not on the Approved Supplier List, AMB-250 stainless recorded as Canadian but melted in Korea, rubber pads counted as steel, Québec taxes on an Ontario invoice, misleading file names.
-
-## Quick start
+## Quick start (any company)
 
 ```bash
 pip install -r requirements.txt
-sudo apt install poppler-utils tesseract-ocr tesseract-ocr-fra   # macOS: brew install poppler tesseract tesseract-lang
+sudo apt install poppler-utils tesseract-ocr tesseract-ocr-fra tesseract-ocr-spa   # macOS: brew install poppler tesseract tesseract-lang
 
-# put the sponsor data room at data/Avonbrook/ (never commit it)
-python -m avon.pipeline                 # ingest → classify → extract → flag (first run ~40 s for OCR, then cached)
-uvicorn avon.web.app:app --reload       # http://localhost:8000
-pytest -q                               # end-to-end checks on the real data
+python -m tradeready.pipeline --data /path/to/company-folder     # rules only, offline, ~seconds (OCR cached)
+python -m tradeready.pipeline --data /path/to/company-folder --ai  # + generative AI crawler (needs .env)
+TR_DATA=/path/to/company-folder uvicorn tradeready.web.app:app      # http://localhost:8000
 ```
 
-Optional:
+Try it without any sponsor data:
 
 ```bash
-python -m avon.crawl                    # snapshot the website into data/website/, then rebuild
-python -m avon.mcp_server               # MCP server (stdio) for a buyer's or Avonbrook's agent
-ANTHROPIC_API_KEY=... python -m avon.llm extract|classify|vision   # optional AI layer
+python examples/make_lakeshore.py
+python -m tradeready.pipeline --data examples/lakeshore_fabrication
+TR_DATA=examples/lakeshore_fabrication uvicorn tradeready.web.app:app
+pytest -q
 ```
 
-Pages: `/` overview · `/product/AMB-240` origin tracker · `/flags` review queue · `/certificate` draft certificate ·
-`/dpp/AMB-230` passport (`?lang=fr`, `?view=internal`) · `/documents` · `/docs` API.
+Optional per-company settings in `<folder>/tradeready.json`:
+`{"company": "...", "country": "CA", "currency": "CAD", "agreement": "CUSMA", "as_of": "2026-11-28", "exclude_patterns": [...]}`.
+Nothing is required: the company, country and currency are inferred from letterheads.
+
+### Generative AI (optional)
+
+Any OpenAI-compatible endpoint. Create `.env` (git-ignored, never commit keys):
+
+```
+TR_LLM_BASE_URL=https://your-endpoint/v1
+TR_LLM_API_KEY=sk-...
+TR_LLM_MODEL=model-name
+```
+
+- **AI crawler** (`--ai`): reads every relevant document in any language, writes an English summary and proposes facts. **A fact is kept only if its quote is literally found in the document**; everything starts as "AI-suggested" until a person verifies it.
+- **Explain & draft email**: on any flag, a plain-language explanation and a ready-to-edit email asking the supplier or customer for exactly the missing evidence.
+- **Ask your documents**: questions answered only from stored facts, with `[#fact]` citations. Retrieval follows product → BOM → lots, so "where was the aluminium in AMB-230 cast?" names every lot.
+- Sensitive, junk, duplicate and superseded files are never sent to the model. Responses are cached, so rebuilds are free and demos repeatable.
+
+## How it stays universal
+
+| Problem | How it's solved without company-specific code |
+|---|---|
+| Whose folder is it? | Most frequent letterhead and email domain → "self"; country from address/postal code |
+| Who are suppliers/customers? | Vendor/customer masters, supplier lists, BOM supplier columns, letterheads, email domains |
+| What is this spreadsheet? | Header row detected and mapped through EN/FR/ES synonyms (`lexicon.py`), then typed: BOM, receiving log, purchases, supplier list, costing, product master, passport draft, drawing register |
+| What is this document? | Content signals, not file names: origin certification, supplier declaration, mill certificate, quality certificate, invoice, marketing, email |
+| Evidence or claim? | **Who wrote it.** A supplier's certificate or mill report is evidence; our own BOM column, tracker, website or email is a claim to be tested |
+| Which product needs what? | Customer country: agreement partner → origin evidence and certificate; EU → Digital Product Passport |
+| Which lot went where? | Lot/heat numbers in receiving logs joined to mill certificates; origin, recycled content and CO2 per lot |
+
+## What it catches (same rules, two companies)
+
+**Avonbrook (sponsor data):** a gusset that is 38 % of AMB-240's material cost, called Canadian in five internal places while the distributor says "unknown"; uncertified substitute bolts; HS code blank on the certificate and different on the customer PO; supplier certificates ending before our blanket period; mill reports for only 1 of 5 plate heats; an aluminium lot cast in the UAE (0 % recycled, 8.6 kg CO2e/kg) while the passport draft and website say Québec; a passport mass typo; expired supplier ISO certificate listed as valid; ERP BOM not updated after an engineering change; unapproved suppliers; "100% North American" marketing.
+
+**Lakeshore (generated example):** hinges from a distributor that cannot certify origin while the BOM says Canada; an expired Mexican T-MEC certificate (Spanish); stainless melted in India against "100% Canadian steel"; HS conflict with the customer PO; passport draft mass, recycled content and origin wrong; unapproved suppliers; expired supplier ISO certificate; "just copy last year's certificate".
 
 ## Design choices
 
-- **The company stays in control.** Data stays in Avonbrook's folder plus one SQLite file. The API and MCP server are read-only. Sensitive files are never processed or served.
-- **The demo never depends on a live model.** Parsers and rules are deterministic; the LLM layer (`avon/llm.py`) is optional and everything it produces starts as `ai_suggested`. Photo observations a vision model made are cached in `annotations/vision_observations.json` and are reviewable like any other fact.
-- **Evidence vs claims.** Supplier certificates, mill reports and invoices are *evidence*; BOM columns, trackers, marketing copy and emails are *claims*. Claims never decide origin; they are tested against evidence.
-- **Ranges, not verdicts.** Unknown inputs give a best/worst regional value content. No legal origin determination is made; HS codes are suggestions.
+- **The company stays in control.** Its folder plus one SQLite file per company (`out/<company>.sqlite`). The API and MCP server are read-only. Human review decisions live in `out/<company>.reviews.json` and survive rebuilds.
+- **Explainable first, AI second.** Deterministic parsers and rules produce every flag; the LLM adds coverage, summaries, explanations and Q&A, always with sources.
+- **Ranges, not verdicts.** Regional value content is shown as a best/worst range; HS codes are suggestions; nothing is a legal determination.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (including the Payload CMS mapping), [docs/DEMO.md](docs/DEMO.md) and [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
+Docs: [ARCHITECTURE](docs/ARCHITECTURE.md) (incl. Payload CMS mapping) · [DEMO](docs/DEMO.md) · [GAME_PLAN](docs/GAME_PLAN.md)

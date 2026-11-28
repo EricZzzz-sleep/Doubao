@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "_macros.html" import flagrow %}{% block body %}
+<h1>Draft {{agreement}} certification of origin{% if c.cert %} · {{ short(c.cert.importer) }}{% endif %}</h1>
+{% if nav_certs|length > 1 %}<p class="small">{% for s in nav_certs %}<a href="/certificate?subject={{s|urlencode}}">{{s[5:]}}</a> · {% endfor %}</p>{% endif %}
+{% if c.ready %}<div class="banner" style="background:var(--ok)">No open blockers. Ready for the certifier's review and signature.</div>
+{% else %}<div class="banner" style="background:var(--blk)">NOT READY · {{c.blockers|length}} open blocker(s). This draft will not say "ready" until a person resolves or accepts each one.</div>{% endif %}
+<h2>Minimum data elements</h2>
+<table><tr><th>Element</th><th>Proposed value</th><th>Note</th></tr>
+{% for e in c.elements %}<tr><td><b>{{e[0]}}</b></td><td>{{e[1]}}</td><td class="mut">{{e[2] or ''}}</td></tr>{% endfor %}</table>
+<p class="small mut">Evidence summary for the certifier, not a legal determination.{% if c.cert %} Existing certificate: <a href="/doc?id={{c.cert.doc_id|urlencode}}">{{c.cert.doc_id.split('/')[-1]}}</a>.{% endif %}</p>
+<h2>Blockers</h2>{% for f in c.blockers %}{{ flagrow(f, '/certificate') }}{% endfor %}
+{% endblock %}
