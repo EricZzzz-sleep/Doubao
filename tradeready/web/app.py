@@ -6,6 +6,7 @@ import io
 import json
 import mimetypes
 import os
+import re
 import subprocess
 import sys
 import zipfile
@@ -334,12 +335,13 @@ def ask_page(request: Request, q: str = ""):
         trade, dpps = analysis.trade_products(con), analysis.passport_products(con)
         if q:
             try:
-                out = llm.ask(con, q)
+                out = dict(llm.ask(con, q))
+                out["answer"] = re.sub(r"\s*\[#\d+\](?:\s*\[#\d+\])*", "", out.get("answer") or "")
             except Exception as e:
                 out = {"answer": f"AI is not available: {str(e)[:120]}", "facts": []}
     sugg = [f"Where do the inputs of {trade[-1]} come from, and which are unproven?"] if trade else []
     sugg += [f"Where was the metal in {p} melted or cast, lot by lot?" for p in dpps[:1]]
-    sugg.append("Which supplier certificates are expired or expiring?")
+    sugg.append("Which supplier certificates have expired or are about to expire?")
     return render(request, "ask.html", "ask", "Ask a question", q=q, out=out, suggestions=sugg)
 
 

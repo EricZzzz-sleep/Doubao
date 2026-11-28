@@ -345,7 +345,7 @@ def dpp(con, pn):
     main = max(composition(lines).items(), key=lambda x: x[1])[0] if composition(lines) else None
     pc_vals, pc_src, mismatch = [], [], False
     for f in db.facts(con, "SELF"):
-        if f["attribute"].endswith(":scope_limit") or f["attribute"].endswith(":valid_to"):
+        if f["attribute"].startswith("cert:") and f["attribute"].endswith((":scope_limit", ":valid_to")):
             std = f["attribute"].split(":")[1]
             if f["attribute"].endswith(":scope_limit"):
                 if main and main not in fold(f["value"]).split("only")[0] and "only" in fold(f["value"]):
