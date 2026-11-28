@@ -9,3 +9,4 @@ mcp>=1.2
 pytest>=8
 openai>=1.40          # optional generative AI layer (any OpenAI-compatible endpoint)
 reportlab>=4.0       # only for examples/make_lakeshore.py
+pypdf>=4.0           # PDF text when poppler (pdftotext) is not installed

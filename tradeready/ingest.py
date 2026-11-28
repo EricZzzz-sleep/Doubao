@@ -34,6 +34,12 @@ def _ocr_image(path: Path, lang="eng+fra") -> str:
 
 
 def _pdf_pages(path: Path) -> list[str]:
+    if not shutil.which("pdftotext"):  # pure-Python fallback (pip install pypdf)
+        try:
+            from pypdf import PdfReader
+            return [p.extract_text(extraction_mode="layout") or "" for p in PdfReader(str(path)).pages] or [""]
+        except Exception:
+            return [""]
     out = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True).stdout
     pages = out.split("\f")
     if pages and not pages[-1].strip():
@@ -42,6 +48,8 @@ def _pdf_pages(path: Path) -> list[str]:
 
 
 def _ocr_pdf(path: Path) -> list[str]:
+    if not shutil.which("pdftoppm") or not shutil.which("tesseract"):
+        return [""]
     with tempfile.TemporaryDirectory() as td:
         subprocess.run(["pdftoppm", "-r", "200", "-png", str(path), f"{td}/p"], check=False)
         return [_ocr_image(p) for p in sorted(Path(td).glob("p*.png"))]
