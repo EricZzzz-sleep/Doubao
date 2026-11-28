@@ -1,0 +1,13 @@
+# Sponsor dataset: do NOT commit (FAQ: not for redistribution)
+data/*
+!data/README.md
+*.zip
+# Generated / company-specific state
+out/
+reviews.json
+*.sqlite
+__pycache__/
+.pytest_cache/
+.env
+.venv/
+.DS_Store

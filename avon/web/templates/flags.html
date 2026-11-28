@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% from "_macros.html" import flagrow %}{% block body %}
+<h1>Review queue</h1>
+<p class="small">Show: {% for s in ['open','accepted','resolved','dismissed','all'] %}<a href="/flags?status={{s}}">{{s}}</a> · {% endfor %}
+The AI and rules suggest; a person decides. Decisions are saved to <code>reviews.json</code> and survive rebuilds.</p>
+{% for f in rows %}{{ flagrow(f, '/flags?status='+status) }}{% else %}<p>Nothing here.</p>{% endfor %}
+{% endblock %}

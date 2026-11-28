@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "_macros.html" import src %}{% block body %}
+<h1>Fact #{{f.id}}: {{f.subject}} · {{f.attribute}}</h1>
+<div class="card"><div class="big">{{f.value}} {{f.unit or ''}}</div>
+<p>{{ src(f) }}</p><p class="mut">“{{f.snippet}}”</p>
+<p class="small">extractor {{f.extractor}} · kind {{f.kind}} · status <span class="pill {{f.status}}">{{f.status}}</span>{% if f.reviewer %} by {{f.reviewer}} ({{f.note}}){% endif %}</p>
+<form method="post" action="/facts/review"><input type="hidden" name="id" value="{{f.id}}"><input type="hidden" name="back" value="/fact/{{f.id}}">
+<input name="reviewer" placeholder="your name" required> <input name="note" placeholder="note" size="40">
+<button name="decision" value="verified">Verify</button> <button name="decision" value="rejected">Reject</button> <button name="decision" value="ai_suggested">Reset</button></form></div>
+<h2>Everything else we know about {{f.subject}}</h2>
+<table>{% for r in related %}<tr><td>{{r.attribute}}</td><td><b>{{r.value}}</b></td><td>{{ src(r) }}</td></tr>{% endfor %}</table>
+{% endblock %}

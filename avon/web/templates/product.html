@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% from "_macros.html" import src, flagrow %}{% block body %}
+{% set p = a.product %}
+<h1>{{pn}} · {{p.name}}</h1>
+<p class="mut">{{p.customer}} ({{p.customer_pn}}) · drawing {{p.drawing}} · {{p.mass_kg}} kg · price CAD {{p.price_cad}} ({{p.currency}} {{p.price_native}}) · unit cost CAD {{p.unit_cost}} · evidence as of {{a.as_of}}</p>
+<div class="grid">
+<div class="card"><div class="mut">Regional value content, transaction value</div><div class="big">{{a.rvc_tv[0]}}–{{a.rvc_tv[1]}} %</div>
+<div class="small">worst case treats unknown inputs as non-originating (VNM CAD {{a.vnm_worst}}); best case CAD {{a.vnm_best}}</div></div>
+<div class="card"><div class="mut">Net cost method (approx., unit cost as net cost)</div><div class="big">{{a.rvc_nc[0]}}–{{a.rvc_nc[1]}} %</div>
+<div class="small">Thresholds depend on the product-specific rule: confirm with the broker.</div></div>
+<div class="card"><div class="mut">Material value by origin status</div>{% for k,v in a.value_by_status.items() if v %}<div><span class="pill {{k}}">{{k}}</span> CAD {{v}}</div>{% endfor %}</div>
+</div>
+<h2>Inputs and evidence</h2>
+<table><tr><th>Input</th><th>Supplier</th><th>CAD</th><th>HS</th><th>Origin assessment</th><th>Evidence</th><th>What people said</th></tr>
+{% for l in a.lines %}{% set o = l.origin %}<tr>
+<td><b>{{l.input_pn}}</b><div class="small">{{l.description}}</div></td><td>{{l.supplier}}</td><td>{{'%.2f'|format(l.ext_cost)}}</td><td>{{l.hs}}</td>
+<td><span class="pill {{o.status}}">{{o.status}}</span> {{o.countries|join(', ')}}<div class="small">{{o.notes|join('; ')}}</div></td>
+<td>{% for e in o.evidence %}<div>{{e.value}} — {{ src(e) }}</div>{% else %}<span class="mut">none</span>{% endfor %}</td>
+<td>{% for c in o.claims %}<div>{{c.value}} — {{ src(c) }}</div>{% endfor %}</td></tr>{% endfor %}</table>
+<h2>HS classification (suggested, a person confirms)</h2>
+{% for h in a.hs %}<div class="card"><b>{{h.code}}</b> {{h.label}} <span class="pill {{ 'needs_review' if h.confidence=='open' else 'info' }}">{{h.confidence}}</span><div>{{h.why}}</div>{% if h.on_certificate %}<div class="small mut">On our certificate: {{h.on_certificate}}</div>{% endif %}</div>{% endfor %}
+<h2>Tariff-shift check (indicative)</h2>
+<table><tr><th>Non-originating / unknown input</th><th>HS</th>{% for h in a.hs %}<th>changes heading vs {{h.code}}?</th>{% endfor %}</tr>
+{% for t in a.tariff_shift %}<tr><td>{{t.input}}</td><td>{{t.hs}}</td>{% for h in a.hs %}<td>{% if t.shift[h.code] %}<span class="pill ok">yes</span>{% else %}<span class="pill blocker">no</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</table>
+<h2>Flags</h2>{% for f in flags %}{{ flagrow(f, '/product/'+pn) }}{% endfor %}
+{% endblock %}

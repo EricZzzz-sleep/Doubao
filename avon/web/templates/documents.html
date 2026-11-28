@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<h1>Documents</h1>
+<p class="small">Filter: <a href="/documents">all</a> · {% for s in ['relevant','superseded','duplicate','junk','sensitive','sponsor'] %}<a href="/documents?status={{s}}">{{s}}</a> · {% endfor %}</p>
+<table><tr><th>File</th><th>Type</th><th>Lang</th><th>Read by</th><th>Status</th><th>Facts</th></tr>
+{% for r in rows %}<tr><td><a href="/doc?id={{r.id|urlencode}}">{{r.id}}</a></td><td>{{r.doc_type}}</td><td>{{r.language}}</td><td>{{r.text_method}}</td>
+<td>{% if r.status!='relevant' %}<span class="pill claim">{{r.status}}</span> <span class="small mut">{{r.status_reason}}{% if r.duplicate_of %} → {{r.duplicate_of.split('/')[-1]}}{% endif %}</span>{% else %}relevant{% endif %}</td><td>{{counts.get(r.id,'')}}</td></tr>{% endfor %}
+</table>{% endblock %}
