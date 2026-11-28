@@ -32,6 +32,11 @@ def check_pw(pw: str, stored: str) -> bool:
 def secret_key() -> str:
     if os.environ.get("TR_SECRET"):
         return os.environ["TR_SECRET"]
+    if os.environ.get("VERCEL"):
+        # Serverless instances don't share /tmp, so a random per-instance key would log users out at random.
+        # Stable demo key (the demo passwords are public anyway). Set TR_SECRET for any real deployment.
+        seed = os.environ.get("VERCEL_PROJECT_ID", "") + os.environ.get("TR_ADMIN_PASSWORD", "admin-demo")
+        return hashlib.sha256(("tradeready-demo:" + seed).encode()).hexdigest()
     p = config.OUT_DIR / ".secret"
     p.parent.mkdir(parents=True, exist_ok=True)
     if not p.exists():
