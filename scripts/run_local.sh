@@ -38,12 +38,19 @@ if [ ! -d data/Avonbrook ] && [ -n "$ZIP" ] && [ -f "$ZIP" ]; then
 fi
 
 python examples/make_lakeshore.py >/dev/null
-AI=""; [ -f .env ] && AI="--ai"
-python -m tradeready.pipeline --data examples/lakeshore_fabrication $AI
+# Fast build first (rules only, ~1 min incl. OCR) so the site is up right away
+python -m tradeready.pipeline --data examples/lakeshore_fabrication
 DATA="examples/lakeshore_fabrication"
 if [ -d data/Avonbrook ]; then
-  python -m tradeready.pipeline --data data/Avonbrook $AI
+  python -m tradeready.pipeline --data data/Avonbrook
   DATA="data/Avonbrook"
+fi
+# AI crawl runs in the background and fills in summaries/AI facts as it finishes (cached afterwards)
+if [ -f .env ]; then
+  mkdir -p out
+  ( python -m tradeready.pipeline --data examples/lakeshore_fabrication --ai >/dev/null 2>&1
+    [ -d data/Avonbrook ] && python -m tradeready.pipeline --data data/Avonbrook --ai > out/ai_crawl.log 2>&1 ) &
+  echo "==> AI crawl running in the background (log: out/ai_crawl.log); refresh the page when it finishes"
 fi
 
 PORT="${PORT:-8000}"
