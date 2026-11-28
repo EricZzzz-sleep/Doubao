@@ -6,13 +6,13 @@
   <p>{{ d.product.customer_pn and (short(d.product.customer) ~ ' P/N ' ~ d.product.customer_pn) or '' }}</p>
   <div class="tabs" style="margin-top:12px"><a href="?lang=en&view={{view}}{{q}}" class="{{ 'on' if lang=='en' }}">English</a><a href="?lang=fr&view={{view}}{{q}}" class="{{ 'on' if lang=='fr' }}">Français</a>
   {% if user and user.role=='admin' %}<a href="?lang={{lang}}&view=public{{q}}" class="{{ 'on' if view=='public' }}">{{T.public}}</a><a href="?lang={{lang}}&view=internal{{q}}" class="{{ 'on' if view=='internal' }}">{{T.internal}}</a>{% endif %}</div></div>
-  <div style="background:#fff;border-radius:12px;padding:10px;width:150px;height:150px">{{ qr|safe }}</div>
+  <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;width:150px;height:150px">{{ qr|safe }}</div>
 </div>
 <div class="card"><table class="t"><tr><th style="width:24%">{{T.field}}</th><th>{{T.value}}</th><th style="width:18%">{{T.status}}</th>{% if view=='internal' %}<th style="width:24%">{{T.src}}</th>{% endif %}</tr>
 {% for f in d.fields %}{% set fl = dpp_flags.get(f.key) %}{% set hidden = view=='public' and f.status in ['conflict','gap'] and not (fl and fl.status in ['resolved','accepted']) %}<tr>
 <td class="cell-title">{{ f[lang] }}</td>
 <td>{% if hidden %}<span class="muted">{{T.pending}}</span>{% else %}{{ f.value }}{% endif %}
-{% if view=='internal' and f.note %}<div class="small" style="color:#f18a59;margin-top:4px">{{ f.note }}</div>{% endif %}
+{% if view=='internal' and f.note %}<div class="small" style="color:var(--serious-ink);margin-top:4px">{{ f.note }}</div>{% endif %}
 {% if view=='internal' and f.draft is not none and f.draft|string != f.value %}<div class="tiny faint">{{T.draft}}: {{ f.draft }}</div>{% endif %}</td>
 <td>{{ pill('progress', T.pending) if hidden else pill(f.status) }}</td>
 {% if view=='internal' %}<td>{% for s in f.sources[:3] %}<div>{{ src(s) }}</div>{% endfor %}{% if fl %}<a class="tiny link" href="/flag?key={{fl.key|urlencode}}">Finding →</a>{% endif %}</td>{% endif %}</tr>{% endfor %}</table></div>

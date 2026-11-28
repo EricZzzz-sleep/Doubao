@@ -142,7 +142,7 @@ def input_origin(con, item, uom=None):
     covered = [u for u in units if u["country"]]
     if stock and units and len(covered) < len(units):
         notes.append(f"Origin documents cover {len(covered)} of {len(units)} received lots/heats")
-    cert_to = db.facts(con, item, "origin_certificate_valid_to")
+    cert_to = sorted(db.facts(con, item, "origin_certificate_valid_to"), key=lambda f: f["value"], reverse=True)
     if cert_to:
         notes.append(f"Supplier origin certification on file, valid to {cert_to[0]['value']}")
     claim_cc = {country_code(c["value"]) for c in claims} - {None}
@@ -276,7 +276,7 @@ def dpp(con, pn):
     conflict = dm and mvals and str(dm["value"]) not in mvals and _num(dm["value"]) not in [float(m) for m in mvals]
     add("mass", "Net mass", "Masse nette", f"{mvals[0]} kg" if mvals else "not documented", masses,
         status="conflict" if conflict else ("evidence" if mvals else "gap"),
-        note=f"Internal draft says {dm['value']} kg; engineering records say {mvals[0]} kg." if conflict else "")
+        note=f"The draft says {dm['value']} kg, but the engineering drawings say {mvals[0]} kg." if conflict else "")
     comp = [f"{l['description']}: {l['qty']:g} {l['uom']}" for l in lines if l["qty"] is not None]
     add("materials", "Materials", "Matériaux", "; ".join(comp),
         [f for l in lines for f in db.facts(con, l["input_pn"], "description")[:1]])
@@ -296,12 +296,13 @@ def dpp(con, pn):
     claims = [f for f in db.facts(con, "SELF", "claim:material_origin")]
     note = ""
     if abroad:
-        note = ("Lot " + ", ".join(x["lot"] for x in abroad) + " was produced outside the agreement area"
-                + (f"; marketing says \"{claims[0]['value']}\"" if claims else "") + ". Name the lots used in this order.")
+        note = ("Batch " + ", ".join(f"{x['lot']} was made in {x['country']}" for x in abroad)
+                + (f", but your marketing says “{claims[0]['value']}”" if claims else "")
+                + ". Say which batches went into this order.")
     add("al_origin", "Metal: where it was melted / cast", "Métal : pays de coulée", origin_val,
         [s for x in stock for s in x["sources"][:1]],
         status="conflict" if abroad and (draft.get("al_origin") or claims) else ("needs_review" if stock else "gap"),
-        note=note or ("Some lots have no mill certificate." if any(not x["country"] for x in stock) else ""))
+        note=note or ("Some batches have no mill certificate." if any(not x["country"] for x in stock) else ""))
     recs = [float(x["recycled"]) for x in stock if x["recycled"] not in (None, "")]
     req = db.facts(con, pn, "customer_requirement")
     dr = draft.get("recycled")
@@ -312,18 +313,18 @@ def dpp(con, pn):
         if recs else "not documented",
         [s for x in stock for s in x["sources"][1:2]],
         status="conflict" if rec_conflict else ("needs_review" if recs else "gap"),
-        note=("Customer asked for lot-level values. " if req else "") +
-             (f"Draft uses a single value ({draft['recycled']['value']})." if draft.get("recycled") else ""))
+        note=(f"The draft gives one number ({draft['recycled']['value']}), but it differs by batch. " if draft.get("recycled") else "")
+             + ("Your customer asked for the number for each batch." if req else ""))
     metal_kg = sum(l["qty"] or 0 for l in lines if (l["uom"] or "").lower() == "kg" and not is_consumable(l["description"]))
     co2 = [(x["lot"], float(x["co2"])) for x in stock if x["co2"]]
     add("carbon", "Carbon footprint (material, cradle-to-gate)", "Empreinte carbone (matière)",
         "; ".join(f"lot {lot}: {v:g} kg CO2e/kg → {v * metal_kg:.1f} kg CO2e per part" for lot, v in co2) or
         "not documented", [s for x in stock for s in x["sources"][2:3]], status="needs_review" if co2 else "gap",
-        note=f"Per part = factor × {metal_kg:.2f} kg material in BOM (excludes processing)." if co2 else "")
+        note=f"Based on {metal_kg:.2f} kg of metal per part, not counting your own processing." if co2 else "")
     add("manufacture", "Country of manufacture", "Pays de fabrication", prof.self_country or "?", [])
     hs = hs_suggestions(con, pn, lines)
     add("hs", "HS code (suggested)", "Code SH (suggéré)", f"{hs[0]['code']} — {hs[0]['label']}" if hs else "?", [],
-        status="needs_review", note="Suggested; a person confirms.")
+        status="needs_review", note="Our suggestion; a customs broker confirms it.")
     # supplier certifications for the suppliers in this BOM
     sup_vals, sup_src, sup_bad = [], [], False
     for s in sorted({l["supplier"] for l in lines if l["supplier"]}):
@@ -340,7 +341,7 @@ def dpp(con, pn):
         "; ".join(sup_vals) or "none on file", sup_src,
         status="conflict" if sup_bad and draft.get("supplier_cert") and "valid" in fold(draft["supplier_cert"]["value"])
         else ("needs_review" if sup_vals else "gap"),
-        note="Draft calls an expired certificate valid." if sup_bad and draft.get("supplier_cert") else "")
+        note="The draft says a certificate is valid, but it has expired." if sup_bad and draft.get("supplier_cert") else "")
     main = max(composition(lines).items(), key=lambda x: x[1])[0] if composition(lines) else None
     pc_vals, pc_src, mismatch = [], [], False
     for f in db.facts(con, "SELF"):
@@ -355,12 +356,12 @@ def dpp(con, pn):
             pc_src.append(f)
     add("process_cert", "Manufacturer certifications", "Certifications du fabricant", "; ".join(pc_vals) or "none on file",
         pc_src, status="needs_review",
-        note=f"Certificate scope does not cover {main}: do not cite it for this product." if mismatch else "")
+        note=f"This certificate doesn’t cover {main} work, so don’t quote it for this product." if mismatch else "")
     add("repair", "Repair / disassembly", "Réparation / démontage",
         draft["repair"]["value"] if draft.get("repair") else "not documented",
         [draft["repair"]] if draft.get("repair") else [], status="needs_review" if draft.get("repair") else "gap")
     add("lot", "Lot traceability for this order", "Traçabilité des lots", "not recorded", [], status="gap",
-        note="Record which lots go into the order before issuing the passport.")
+        note="Write down which batches go into this order before sending the passport.")
     soc = [f for f in db.facts(con, attribute="description") if re.search(r"reach|rohs|svhc", fold(f["value"]))]
     add("soc", "Substances of concern", "Substances préoccupantes",
         "declaration on file" if soc else "no declaration on file", soc[:1], status="needs_review" if soc else "gap")

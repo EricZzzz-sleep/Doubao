@@ -4,7 +4,7 @@
 <section class="hero">
   <div>
     <span class="chip">{{ icon('globe') }}For small manufacturers who export</span>
-    <h1>Know what you can ship.<br>Fix what you can’t.</h1>
+    <h1>Know what you can ship.<br><span class="grad">Fix what you can’t.</span></h1>
     <p class="lead">Drop in your folder of invoices, certificates and spreadsheets. TradeReady tells you which products are ready for a duty-free CUSMA certificate or an EU product passport, what’s missing, and writes the email to the supplier who has it.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn primary" href="/login">Try the demo {{ icon('arrow') }}</a>
     {% for p in passports[:1] %}<a class="btn" href="/dpp/{{p.pn}}?company={{p.slug}}">See a product passport</a>{% endfor %}</div>
@@ -12,18 +12,20 @@
   <div class="scan">
     <div class="hdr"><span style="display:flex;gap:8px;align-items:center">{{ icon('scan') }}CHECKING</span><span>{{ hero.item }}</span></div>
     <div class="docstack"><div></div><div></div><div></div></div>
-    <div class="float" style="left:18px;top:92px">{{ icon('link') }}<div><b>Part found</b><span>{{ hero.item }} · {{ hero.supplier }}</span></div></div>
-    <div class="float" style="right:18px;top:196px">{{ icon('alert') }}<div><b>Origin not proven</b><span>Email drafted to supplier</span></div></div>
+    <div class="float ok" style="left:18px;top:86px">{{ icon('check') }}<div><b>Part found</b><span>{{ hero.item }} · {{ hero.supplier }}</span></div></div>
+    <div class="float bad" style="right:18px;top:170px">{{ icon('alert') }}<div><b>Origin not proven</b><span>Proof missing</span></div></div>
+    <div class="float mail" style="left:40px;top:250px">{{ icon('mail') }}<div><b>Email drafted</b><span>to {{ hero.supplier }}</span></div></div>
     <div class="ftr">INVOICE / MILL CERTIFICATE / SUPPLIER DECLARATION</div>
   </div>
 </section>
 
 <section id="how" class="section">
-  <h2>Three steps.</h2>
-  <div class="cards3">
+  <h2>Four steps.</h2>
+  <div class="cards3" style="grid-template-columns:repeat(4,1fr)">
     <div class="feat"><div class="ic">{{ icon('folder') }}</div><h3>1. Drop in your files</h3><p>PDFs, scans, photos, spreadsheets and emails, in English, French or Spanish. Nothing to fill in.</p></div>
     <div class="feat"><div class="ic">{{ icon('alert') }}</div><h3>2. See what’s missing</h3><p>Each product gets a clear answer: ready, or the few things to fix, with the document behind each one.</p></div>
-    <div class="feat"><div class="ic">{{ icon('mail') }}</div><h3>3. Fix it in one click</h3><p>The AI writes the email asking your supplier for exactly what’s missing. You stay in charge and your data stays yours.</p></div>
+    <div class="feat"><div class="ic">{{ icon('mail') }}</div><h3>3. Fix it in one click</h3><p>The AI writes the email asking your supplier for exactly what’s missing. You decide what’s fixed.</p></div>
+    <div class="feat"><div class="ic">{{ icon('download') }}</div><h3>4. Export the paperwork</h3><p>Download the certificate of origin and the product passport in English or French, with the proof attached.</p></div>
   </div>
 </section>
 </div>

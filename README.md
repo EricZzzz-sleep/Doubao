@@ -20,9 +20,17 @@ Click **Try the demo**, then pick a role. No typing needed.
 | Buyer (US) | `brennick@client.demo` | `client-demo` |
 | Buyer (EU) | `lindqvist@client.demo` | `client-demo` |
 
-The manufacturer sees three pages: **Home** (each product: ready or not), **To fix** (what's missing, with an
-email drafted for each), and **Ask a question**. Buyers see only their own products. Product passports are public
-and open from a QR code.
+The manufacturer has five pages:
+
+- **Home:** each product, ready to ship or not.
+- **To fix:** what's missing, in plain words, with the email to the supplier already written by the AI.
+- **Add files:** drop in new invoices or certificates (or a zip); everything is re-read and problems clear by
+  themselves when the proof arrives.
+- **Export documents:** the CUSMA certificate of origin and the EU product passport as PDFs (English or French), plus
+  a proof pack zip with the source documents. Stamped DRAFT until the problems are fixed.
+- **Ask a question:** answers from your own documents, with sources.
+
+Buyers see only their own products. Product passports are public and open from a QR code.
 
 ## How it works
 
@@ -34,7 +42,8 @@ flowchart LR
   D --> E[("One database<br/>per company")]
   E --> F["Check<br/>where each part is from<br/>what's missing or contradicts"]
   F --> G["Person decides<br/>fixed / accept risk"]
-  G --> H["Website · passport QR · MCP server for buyers' AI agents"]
+  G --> H["Website · PDF certificate + passport · proof pack · MCP server for buyers' AI agents"]
+  N["New files dropped in"] --> B
 ```
 
 - **Proof versus our own word.** A supplier's certificate counts as proof. The company's own spreadsheets, website
@@ -42,6 +51,8 @@ flowchart LR
   supplier document backs up.
 - **Works for any small manufacturer.** Nothing is tied to file names or one company's layout. The same code runs on
   the sponsor's Avonbrook data and on a second invented company in `examples/`.
+- **Stays current.** New invoices and certificates dropped into the folder are read again automatically; a renewed
+  supplier certificate makes its problem disappear.
 - **The AI never decides alone.** It keeps a fact only if the quote is really in the document, a person approves
   every decision, and private files are never sent to it.
 - **Headless CMS (Payload).** Each table (documents, suppliers, lots, products, passports) maps to a Payload
@@ -52,7 +63,7 @@ flowchart LR
 - **AI:** any OpenAI-compatible model; we used `spur-glm-5-3` from the event credits. It reads documents for facts,
   explains each problem in plain words, drafts supplier emails, and answers questions with sources.
 - **Reading files:** Poppler `pdftotext` and Tesseract OCR (English, French, Spanish).
-- **App:** Python, FastAPI, SQLite. **Hosting:** Vercel.
+- **App:** Python, FastAPI, SQLite, ReportLab (PDFs). **Hosting:** Vercel.
 - **For AI agents:** an MCP server (`python -m tradeready.mcp_server`) so a buyer's agent can ask whether a part qualifies.
 
 ## Setup
@@ -79,7 +90,7 @@ original files) to Vercel. The sponsor data stays off GitHub.
 
 ## What we'd build next
 
-- A supplier upload link inside the drafted email, so the missing document clears the problem automatically.
+- A supplier upload link inside the drafted email, so the supplier drops the proof in directly.
 - More trade agreements (CETA, CPTPP) and more EU passport types (batteries, textiles).
 - Reading straight from the ERP, inbox and shared drive instead of a folder.
 - Customs broker sign-off inside the app.

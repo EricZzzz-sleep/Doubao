@@ -171,8 +171,9 @@ def explain_flag(con, key):
     evidence = "\n".join(f"[#{e['id']}] {e['subject']} {e['attribute']} = {e['value']} "
                          f"(source {e['doc_id']}: \"{e['snippet'][:160]}\")" for e in ev[:12])
     out = chat_json(
-        "You are a trade-compliance assistant for a small manufacturer. Be concrete and short. Do not give legal "
-        "conclusions; say what evidence is missing and who can provide it.",
+        "You help the owner of a small factory who is busy and is not a trade expert. Use everyday words, short "
+        "sentences and no jargon or abbreviations. Never show codes like [#12]; call documents what they are (the "
+        "packing slip, the supplier's letter). Do not give legal conclusions; say what proof is missing and who has it.",
         f"""Our company: {prof.self_name}
 Issue ({f['severity']}): {f['title']}
 Detail: {f['detail']}
@@ -180,10 +181,15 @@ Suggested action: {f['recommendation']}
 Evidence:
 {evidence or '(none)'}
 
-Return JSON: {{"explanation": "3 sentences a shop owner understands, citing [#id]",
-"why_it_matters": "1 sentence: risk if ignored",
-"next_step": "1 sentence", "email": {{"to": "which party (supplier/customer/broker/internal)",
-"subject": "...", "body": "polite email under 140 words asking for exactly the missing evidence"}}}}""", 1500)
+Return JSON: {{"explanation": "2-3 short sentences in plain words: what is wrong and how we know",
+"why_it_matters": "1 sentence: what it could cost if ignored",
+"next_step": "1 sentence", "email": {{"to": "the company or person to write to, by name",
+"subject": "...", "body": "friendly email under 120 words asking for exactly the missing document, signed by our company"}}}}""", 1500)
+    strip = lambda t: re.sub(r"\s*\[#\d+\](?:\s*\[#\d+\])*", "", t) if isinstance(t, str) else t
+    for k in ("explanation", "why_it_matters", "next_step"):
+        out[k] = strip(out.get(k))
+    if isinstance(out.get("email"), dict):
+        out["email"] = {k: strip(v) for k, v in out["email"].items()}
     return out
 
 

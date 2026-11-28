@@ -1,6 +1,6 @@
 {% from "ui.html" import icon, logo %}<!doctype html>
 <html lang="{{ lang|default('en') }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a0a0a"><title>{% block title %}{{ crumb|default('Home') }}{% endblock %} · TradeReady</title>
+<meta name="theme-color" content="#ffffff"><title>{% block title %}{{ crumb|default('Home') }}{% endblock %} · TradeReady</title>
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <div class="shell">
 <aside class="side">
@@ -13,6 +13,8 @@
   {% if user.role == 'admin' %}
     <a href="/overview" class="{{ 'on' if active=='overview' }}">{{ icon('grid') }}Home</a>
     <a href="/review" class="{{ 'on' if active=='review' }}">{{ icon('alert') }}To fix{% if open_blockers %}<span class="count">{{open_blockers}}</span>{% endif %}</a>
+    <a href="/upload" class="{{ 'on' if active=='upload' }}">{{ icon('upload') }}Add files</a>
+    <a href="/export" class="{{ 'on' if active=='export' }}">{{ icon('download') }}Export documents</a>
     <a href="/ask" class="{{ 'on' if active=='ask' }}">{{ icon('sparkle') }}Ask a question</a>
   {% else %}
     <a href="/client" class="{{ 'on' if active=='client' }}">{{ icon('box') }}My products</a>

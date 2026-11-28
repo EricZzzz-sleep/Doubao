@@ -5,7 +5,7 @@
       "use": "@vercel/python",
       "config": {
         "maxLambdaSize": "50mb",
-        "includeFiles": ["tradeready/**", "deploy/db/*.sqlite", "tradeready.json"]
+        "includeFiles": ["tradeready/**", "deploy/db/*.sqlite", "deploy/llm/*.json", "tradeready.json"]
       }
     }
   ],

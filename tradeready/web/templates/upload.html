@@ -1,0 +1,52 @@
+{% extends "app.html" %}{% from "ui.html" import icon, pill %}
+{% block body %}
+<div class="page-h"><h1>Add files</h1>
+<p>Drop in new invoices, certificates, spreadsheets, photos or emails, or a whole zip folder. We read them, then update your products, problems and passports.</p></div>
+
+{% if job.state == 'running' %}
+<div class="card" id="job"><div class="card-b" style="padding-top:20px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b id="step">{{ job.step }}…</b><span class="small muted" id="secs">{{ job.seconds }} s</span></div>
+  <div class="progress"><div id="bar" style="width:10%"></div></div>
+  <p class="small muted" style="margin:10px 0 0">Reading {{ job.files }} new file{{ 's' if job.files != 1 }} together with the {{ n }} you already have. You can leave this page; it keeps going.</p>
+</div></div>
+<script>
+const order=['Starting','Reading your files','Sorting them','Finding the facts','AI is reading them','Checking for problems','Done'];
+async function poll(){const r=await fetch('/api/upload-status');const d=await r.json();
+ document.getElementById('step').textContent=d.step+(d.state==='running'?'…':'');document.getElementById('secs').textContent=d.seconds+' s';
+ document.getElementById('bar').style.width=Math.max(10,100*order.indexOf(d.step)/(order.length-1))+'%';
+ if(d.state==='running')setTimeout(poll,1500);else location.reload();}
+setTimeout(poll,1200);
+</script>
+{% else %}
+{% if job.state == 'done' %}<div class="banner good" style="margin-bottom:16px">{{ icon('check') }}Done. Read {{ job.files }} new file{{ 's' if job.files != 1 }} in {{ job.seconds }} seconds. <a class="link" href="/overview" style="margin-left:auto">See what changed</a></div>
+{% elif job.state == 'failed' %}<div class="banner crit" style="margin-bottom:16px">{{ icon('x') }}Something went wrong while reading the files{% if job.error %}: {{ job.error }}{% endif %}</div>{% endif %}
+<form method="post" action="/upload" enctype="multipart/form-data" id="f">
+  <label class="drop" id="drop">
+    <div class="big">{{ icon('upload') }}</div>
+    <h3>Drop files here, or click to choose</h3>
+    <p>PDF, scans, photos, Excel, Word, email (.eml), or a .zip of a whole folder · English, French or Spanish</p>
+    <input type="file" name="files" id="files" multiple hidden>
+    <div class="filelist" id="list"></div>
+  </label>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
+    <button class="btn primary lg" id="go" disabled>{{ icon('upload') }}Read these files</button>
+    <span class="small muted">{% if hosted %}This online demo adds the files for a quick look only and skips the AI step. Run it on your own computer to keep them.{% else %}Files are saved in your own company folder. Nothing leaves your control except the text the AI reads.{% endif %}</span>
+  </div>
+</form>
+<script>
+const inp=document.getElementById('files'),drop=document.getElementById('drop'),list=document.getElementById('list'),go=document.getElementById('go');
+function show(){const fs=[...inp.files];list.innerHTML=fs.slice(0,8).map(f=>'• '+f.name.replace(/[<>&]/g,'')).join('<br>')+(fs.length>8?'<br>… and '+(fs.length-8)+' more':'');go.disabled=!fs.length;}
+inp.addEventListener('change',show);
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>{inp.files=ev.dataTransfer.files;show();});
+document.getElementById('f').addEventListener('submit',()=>{go.disabled=true;go.textContent='Uploading…';});
+</script>
+{% endif %}
+
+<div class="card" style="margin-top:18px"><div class="card-h"><div><h3>Files you added</h3><p>{{ n }} files in total. What we found in each one.</p></div></div>
+{% if recent %}<table class="t"><tr><th>File</th><th>What it is</th><th>Facts found</th></tr>
+{% for r in recent %}<tr class="click" data-href="/doc?id={{ r.id|urlencode }}"><td class="cell-title">{{ r.id.split('/')[-1] }}</td>
+<td class="small">{{ (r.doc_type or 'other')|replace('_',' ')|capitalize }}</td><td>{% if r.status in ('relevant','claim') %}{{ pill('evidence' if r.n else 'duplicate', r.n ~ ' fact' ~ ('s' if r.n != 1)) }}{% else %}{{ pill(r.status) }}{% endif %}</td></tr>{% endfor %}</table>
+{% else %}<div class="empty">No files added here yet. Everything from your original folder is already read.</div>{% endif %}</div>
+{% endblock %}

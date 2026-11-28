@@ -18,6 +18,13 @@ for src in (ROOT / "deploy" / "db", ROOT / "out"):
     for f in src.glob("*.sqlite") if src.exists() else []:
         if not (OUT / f.name).exists():
             shutil.copy2(f, OUT / f.name)
+# AI answers prepared locally (scripts/deploy_vercel.sh copies them), so explanations open instantly
+llm_src, llm_dst = ROOT / "deploy" / "llm", OUT / "cache" / "llm"
+if llm_src.exists():
+    llm_dst.mkdir(parents=True, exist_ok=True)
+    for f in llm_src.glob("*.json"):
+        if not (llm_dst / f.name).exists():
+            shutil.copy2(f, llm_dst / f.name)
 os.environ.setdefault("TR_OUT", str(OUT))
 
 from tradeready.web.app import app  # noqa: E402  (Vercel serves `app`)

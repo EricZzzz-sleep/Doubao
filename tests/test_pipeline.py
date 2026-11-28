@@ -53,7 +53,7 @@ def test_lakeshore_traps(lakeshore):
     assert "dpp:LKE-410:mass" in k and "dpp:LKE-410:recycled" in k and "dpp:LKE-410:al_origin" in k
     t = _titles(lakeshore)
     assert "100% canadian" in t                           # brochure/website claim vs India-melted stainless
-    assert "not on the approved supplier list" in t
+    assert "isn’t on your approved supplier list" in t
     st = {r["id"]: r["status"] for r in lakeshore.execute("SELECT id, status FROM documents")}
     assert st["Admin/payroll_DO_NOT_SHARE.xlsx"] == "sensitive" and st["Admin/Bowling night.eml"] == "junk"
 

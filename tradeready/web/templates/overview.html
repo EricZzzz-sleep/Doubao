@@ -5,7 +5,7 @@
 <p>We read your {{ s.docs.values()|sum }} files. Here is what your customers need and what is still missing.</p></div>
 
 <div class="pgrid">
-{% for p in s.products %}<a class="pcard" href="{{ '/product/' ~ p.pn if p.kind=='trade' else '/dpp/' ~ p.pn ~ '?view=internal' }}">
+{% for p in s.products %}<a class="pcard {{ 'ok' if p.ready }}" href="{{ '/product/' ~ p.pn if p.kind=='trade' else '/dpp/' ~ p.pn ~ '?view=internal' }}">
   <div class="pc-top">{{ pill('ready') if p.ready else pill('blocked', p.blockers ~ ' thing' ~ ('s' if p.blockers != 1) ~ ' to fix') }}<span class="faint">{{ icon('right') }}</span></div>
   <h3>{{ p.name }}</h3>
   <p>{{ p.pn }} · for {{ p.customer }} ({{ p.country }})</p>

@@ -5,18 +5,22 @@ Run locally:  uvicorn tradeready.web.app:app --reload        (TR_DATA=<folder> t
 import io
 import json
 import mimetypes
+import os
+import subprocess
+import sys
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
 import qrcode
 import qrcode.image.svg
-from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from .. import analysis, auth, config, dashboard, db, llm
+from .. import analysis, auth, config, dashboard, db, export, llm
 from ..ingest import file_path
 from ..profile import Profile
 
@@ -337,6 +341,147 @@ def ask_page(request: Request, q: str = ""):
     sugg += [f"Where was the metal in {p} melted or cast, lot by lot?" for p in dpps[:1]]
     sugg.append("Which supplier certificates are expired or expiring?")
     return render(request, "ask.html", "ask", "Ask a question", q=q, out=out, suggestions=sugg)
+
+
+# ------------------------------------------------------------------ add files: saved in the company's own folder, then re-read
+
+JOBS = {}          # slug -> {"proc", "log", "started", "files"}
+STEPS = [("ingest", "Reading your files"), ("classify", "Sorting them"), ("extract", "Finding the facts"),
+         ("ai crawler", "AI is reading them"), ("rules", "Checking for problems"), ("done in", "Done")]
+
+
+def _upload_dir():
+    """Locally the company folder itself; on the read-only hosted demo a scratch folder."""
+    d = config.DATA_DIR
+    if d.exists() and os.access(d, os.W_OK):
+        return d / "Uploads" / datetime.now().strftime("%Y-%m-%d"), True
+    return Path("/tmp/tradeready-uploads") / request_slug_dir(), False
+
+
+def request_slug_dir():
+    return config.DB_PATH.stem
+
+
+def _safe(name):
+    parts = [p for p in Path(name.replace("\\", "/")).parts if p not in ("", ".", "..", "/") and not p.startswith(".")]
+    return Path(*parts) if parts else None
+
+
+def _save(files, dest):
+    saved = []
+    dest.mkdir(parents=True, exist_ok=True)
+    for up in files:
+        data = up.file.read()
+        if not up.filename or not data:
+            continue
+        if up.filename.lower().endswith(".zip"):
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                for info in z.infolist():
+                    rel = _safe(info.filename)
+                    if info.is_dir() or not rel or "__MACOSX" in rel.parts or info.file_size > 50_000_000:
+                        continue
+                    (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (dest / rel).write_bytes(z.read(info))
+                    saved.append(str(rel))
+        else:
+            rel = _safe(up.filename)
+            if rel:
+                (dest / rel.name).write_bytes(data)
+                saved.append(rel.name)
+    return saved
+
+
+def _job_status(slug):
+    j = JOBS.get(slug)
+    if not j:
+        return {"state": "idle"}
+    log = Path(j["log"]).read_text(errors="ignore") if Path(j["log"]).exists() else ""
+    step = next((label for key, label in reversed(STEPS) if key in log), "Starting")
+    code = j["proc"].poll() if j.get("proc") else j.get("code")
+    state = "running" if code is None else ("done" if code == 0 else "failed")
+    return {"state": state, "step": "Done" if state == "done" else step, "files": j["files"],
+            "seconds": int((j.get("ended") or datetime.now().timestamp()) - j["started"]),
+            "error": log.strip().splitlines()[-1][:200] if state == "failed" and log.strip() else None}
+
+
+@app.get("/upload", response_class=HTMLResponse)
+def upload_page(request: Request):
+    with db.connect() as con:
+        n = con.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        recent = [dict(r) for r in con.execute(
+            "SELECT d.id, d.doc_type, d.status, (SELECT COUNT(*) FROM facts f WHERE f.doc_id=d.id) n "
+            "FROM documents d WHERE d.id LIKE 'Uploads/%' ORDER BY d.id DESC LIMIT 12")]
+    return render(request, "upload.html", "upload", "Add files", n=n, recent=recent,
+                  job=_job_status(request.state.company), hosted=not _upload_dir()[1])
+
+
+@app.post("/upload")
+def upload(request: Request, files: list[UploadFile] = File(...)):
+    slug = request.state.company
+    if _job_status(slug)["state"] == "running":
+        return RedirectResponse("/upload", status_code=303)
+    dest, local = _upload_dir()
+    saved = _save(files, dest)
+    if not saved:
+        return RedirectResponse("/upload", status_code=303)
+    log = config.OUT_DIR / f"{slug}.upload.log"
+    env = dict(os.environ, TR_OUT=str(config.OUT_DIR))
+    if local:   # full re-read of the company folder, AI included (cached for files it has seen before)
+        cmd = [sys.executable, "-m", "tradeready.pipeline", "--data", str(config.DATA_DIR)] + (["--ai"] if llm.available() else [])
+    else:       # hosted demo: add only the new files to the existing database, no AI (time limit)
+        env["TR_DB"] = str(config.DB_PATH)
+        cmd = [sys.executable, "-m", "tradeready.pipeline", "--data", str(dest), "--keep"]
+    with open(log, "w") as fh:
+        proc = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=str(HERE.parent.parent))
+    JOBS[slug] = {"proc": proc, "log": str(log), "started": datetime.now().timestamp(), "files": len(saved)}
+    if not local:   # serverless functions stop after the response, so finish inside the request
+        try:
+            proc.wait(timeout=55)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        JOBS[slug]["ended"] = datetime.now().timestamp()
+    return RedirectResponse("/upload", status_code=303)
+
+
+@app.get("/api/upload-status")
+def upload_status(request: Request):
+    j = JOBS.get(request.state.company)
+    st = _job_status(request.state.company)
+    if j and st["state"] != "running" and not j.get("ended"):
+        j["ended"] = datetime.now().timestamp()
+    return st
+
+
+# ------------------------------------------------------------------ export: the documents you hand over
+
+@app.get("/export", response_class=HTMLResponse)
+def export_page(request: Request, lang: str = "en"):
+    with db.connect() as con:
+        rows = export.export_rows(con)
+    return render(request, "export.html", "export", "Export documents", rows=rows, lang=lang if lang in export.T else "en")
+
+
+@app.get("/export/{pn}/{kind}")
+def export_file(request: Request, pn: str, kind: str, lang: str = "en"):
+    lang = lang if lang in export.T else "en"
+    url = f"{str(request.base_url).rstrip('/')}/dpp/{pn}?company={request.state.company}&lang={lang}"
+    with db.connect() as con:
+        if not analysis.product(con, pn):
+            raise HTTPException(404)
+        if kind == "certificate":
+            data, name, mt = export.certificate_pdf(con, pn, lang), f"{pn}_CUSMA_certificate_{lang}.pdf", "application/pdf"
+        elif kind == "passport":
+            data, name, mt = export.passport_pdf(con, pn, lang, url=url), f"{pn}_product_passport_{lang}.pdf", "application/pdf"
+        elif kind == "passport.json":
+            data, name, mt = json.dumps(export.passport_json(con, pn), indent=2, ensure_ascii=False).encode(), \
+                f"{pn}_passport.json", "application/json"
+        elif kind == "pack":
+            extra = {} if pn in analysis.trade_products(con) else {"url": url}
+            data, name, mt = export.evidence_pack(con, pn, lang, **extra), f"{pn}_proof_pack_{lang}.zip", "application/zip"
+        else:
+            raise HTTPException(404)
+    disp = "inline" if mt == "application/pdf" and request.query_params.get("view") else "attachment"
+    return Response(data, media_type=mt, headers={"Content-Disposition": f'{disp}; filename="{name}"'})
 
 
 # ------------------------------------------------------------------ buyer portal

@@ -226,10 +226,10 @@ CLAIM_PATTERNS = [
 ]
 RISK_PHRASES = [
     (r"exempt from (?:the )?(?:new )?\d*%? ?tariffs?", "warning",
-     "Belief that an origin certificate removes tariffs. Origin and other duties are separate questions."),
-    (r"just a form", "blocker", "Origin certificate treated as a formality: the certifier carries legal responsibility."),
-    (r"fill (?:in|out) the certificate myself", "warning", "Certificate prepared without an evidence file."),
-    (r"which is right\?+", "warning", "Open internal question left unanswered."),
-    (r"copy (?:of )?last year'?s", "warning", "Re-using last year's declaration without re-checking."),
+     "Someone thinks the certificate makes all tariffs go away. It only removes the duty it covers; other duties can still apply."),
+    (r"just a form", "blocker", "Someone is treating the certificate as just a form. Whoever signs it is legally responsible for it."),
+    (r"fill (?:in|out) the certificate myself", "warning", "The certificate was filled in without checking the proof."),
+    (r"which is right\?+", "warning", "A question in your files was never answered."),
+    (r"copy (?:of )?last year'?s", "warning", "Someone plans to copy last year's certificate without checking again."),
 ]
 SUBSTITUTE = r"(substitut|equiv|instead of|in place of|alternate|alternative|late - |remplacement|sustitut)"

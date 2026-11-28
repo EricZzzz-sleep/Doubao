@@ -1,0 +1,28 @@
+{% extends "app.html" %}{% from "ui.html" import icon, pill %}
+{% block body %}
+<div class="page-h"><h1>Export documents</h1>
+<p>The paperwork your customers and customs ask for, filled in from your own files. Each value says which document it came from.</p></div>
+<div style="display:flex;gap:10px;align-items:center;margin-bottom:16px"><span class="small muted">Language</span>
+<div class="tabs"><a href="?lang=en" class="{{ 'on' if lang=='en' }}">English</a><a href="?lang=fr" class="{{ 'on' if lang=='fr' }}">Français</a></div></div>
+<div class="stack">
+{% for r in rows %}<div class="card">
+  <div class="card-h"><div><h3>{{ r.name }}</h3><p>{{ r.pn }} · for {{ r.customer }} ({{ r.country }})</p></div>
+  {% if r.blockers %}{{ pill('blocked', r.blockers|length ~ ' thing' ~ ('s' if r.blockers|length != 1) ~ ' to fix first') }}{% else %}{{ pill('ready', 'Ready to sign') }}{% endif %}</div>
+  {% if r.kind == 'trade' %}
+  <div class="docrow"><div class="ic a">{{ icon('filecheck') }}</div><div class="body"><b>CUSMA certificate of origin</b>
+    <span>Lets {{ r.customer }} import it into the {{ 'US' if r.country=='US' else r.country }} without the duty. All nine required boxes, plus where each part comes from.{% if r.blockers %} Marked DRAFT until the problems are fixed.{% endif %}</span></div>
+    <div class="acts"><a class="btn sm" href="/export/{{r.pn}}/certificate?lang={{lang}}&view=1" target="_blank">Preview</a><a class="btn sm primary" href="/export/{{r.pn}}/certificate?lang={{lang}}">{{ icon('download') }}PDF</a></div></div>
+  {% else %}
+  <div class="docrow"><div class="ic b">{{ icon('qr') }}</div><div class="body"><b>EU product passport</b>
+    <span>What your EU buyer needs: materials, origin, recycled content, carbon, certifications. With a QR code to the live page.{% if r.blockers %} Marked DRAFT until the problems are fixed.{% endif %}</span></div>
+    <div class="acts"><a class="btn sm" href="/dpp/{{r.pn}}?lang={{lang}}" target="_blank">Web page</a><a class="btn sm" href="/export/{{r.pn}}/passport.json">Data file (JSON)</a><a class="btn sm primary" href="/export/{{r.pn}}/passport?lang={{lang}}">{{ icon('download') }}PDF</a></div></div>
+  {% endif %}
+  <div class="docrow"><div class="ic c">{{ icon('folder') }}</div><div class="body"><b>Proof pack</b>
+    <span>A zip with the document above, a list of which file proves each value, and copies of those files. Keep it on record; customs can ask for it.</span></div>
+    <div class="acts"><a class="btn sm" href="/export/{{r.pn}}/pack?lang={{lang}}">{{ icon('download') }}Zip</a></div></div>
+  {% if r.blockers %}<details class="fold" style="margin:0;border-top:1px solid var(--line)"><summary>What to fix before signing</summary><div class="card-b">
+    {% for b in r.blockers %}<div class="ev"><a class="link" href="/flag?key={{ b.key|urlencode }}">{{ b.title }}</a></div>{% endfor %}</div></details>{% endif %}
+</div>{% endfor %}
+</div>
+<p class="tiny faint" style="margin-top:14px">These documents summarize your evidence. The person who signs the certificate is responsible for it; a customs broker can confirm the tariff code.</p>
+{% endblock %}

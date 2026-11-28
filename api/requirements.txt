@@ -4,3 +4,5 @@ python-multipart>=0.0.9
 itsdangerous>=2.1
 qrcode>=7.4
 openai>=1.40
+reportlab>=4.0
+pypdf>=4.0
