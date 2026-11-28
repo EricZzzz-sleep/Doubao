@@ -31,17 +31,17 @@
 {% macro logo() -%}<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 2.5 20.5h4.2L12 10.4l5.3 10.1h4.2z" fill="currentColor"/><path d="M12 15.2 9.9 19h4.2z" fill="currentColor"/></svg>{%- endmacro %}
 
 {% set PILL = {
-  'blocker': ('crit','x','Blocker'), 'warning': ('warn','alert','Warning'), 'info': ('info','info','Info'),
-  'open': ('neutral','dashed','Open'), 'resolved': ('good','check','Resolved'), 'accepted': ('warn','clock','Risk accepted'),
-  'dismissed': ('neutral','x','Not an issue'),
-  'originating': ('good','check','Proven origin'), 'non_originating': ('crit','x','Non-originating'),
-  'mixed': ('serious','alert','Mixed by lot'), 'unknown': ('warn','dashed','Unknown origin'),
-  'evidence': ('good','check','Backed by document'), 'needs_review': ('warn','clock','Needs review'),
-  'conflict': ('crit','x','Contradicts evidence'), 'gap': ('serious','dashed','Missing'),
-  'ready': ('good','check','Ready'), 'blocked': ('crit','x','Blocked'), 'progress': ('warn','clock','In progress'),
-  'verified': ('good','check','Verified'), 'ai_suggested': ('info','sparkle','AI-suggested'), 'rejected': ('neutral','x','Rejected'),
-  'claim': ('neutral','info','Claim'), 'relevant': ('good','check','Used'), 'junk': ('neutral','x','Set aside'),
-  'sensitive': ('crit','lock','Sensitive'), 'duplicate': ('neutral','dashed','Duplicate'), 'superseded': ('neutral','clock','Superseded'),
+  'blocker': ('crit','x','Must fix'), 'warning': ('warn','alert','Worth checking'), 'info': ('info','info','Note'),
+  'open': ('neutral','dashed','To do'), 'resolved': ('good','check','Fixed'), 'accepted': ('warn','clock','Risk accepted'),
+  'dismissed': ('neutral','x','Not a problem'),
+  'originating': ('good','check','Proven'), 'non_originating': ('crit','x','Outside North America'),
+  'mixed': ('serious','alert','Depends on the batch'), 'unknown': ('warn','dashed','Unknown'),
+  'evidence': ('good','check','Proven'), 'needs_review': ('warn','clock','To check'),
+  'conflict': ('crit','x','Wrong'), 'gap': ('serious','dashed','Missing'),
+  'ready': ('good','check','Ready'), 'blocked': ('crit','x','Not ready'), 'progress': ('warn','clock','In progress'),
+  'verified': ('good','check','Verified'), 'ai_suggested': ('info','sparkle','Found by AI'), 'rejected': ('neutral','x','Rejected'),
+  'claim': ('neutral','info','Our own record'), 'relevant': ('good','check','Used'), 'junk': ('neutral','x','Set aside'),
+  'sensitive': ('crit','lock','Private'), 'duplicate': ('neutral','dashed','Duplicate'), 'superseded': ('neutral','clock','Old version'),
   'excluded': ('neutral','x','Excluded'),
 } %}
 {% macro pill(key, label=None) -%}
@@ -49,14 +49,5 @@
 {%- endmacro %}
 
 {% macro src(f) -%}
-<span class="src">{% if f.method == 'llm' %}AI · {% endif %}{% if f.kind == 'claim' %}claim · {% endif %}<a href="/doc?id={{ f.doc_id|urlencode }}&q={{ (f.value or '')|string|urlencode }}">{{ f.doc_id.split('/')[-1] }}</a>{% if f.page and f.page > 1 %} p.{{f.page}}{% endif %} · <a href="/fact/{{f.id}}">#{{f.id}}</a>{% if f.status == 'verified' %} · verified{% endif %}</span>
-{%- endmacro %}
-
-{% macro origin_bar(parts) -%}
-<div class="bar">{% for seg in parts %}<span style="flex:{{seg.value}};background:{{seg.color}}" data-tip="{{seg.label}}: {{ '%.2f'|format(seg.value) }} ({{seg.pct}} %)"></span>{% endfor %}</div>
-{%- endmacro %}
-
-{% macro rvc(lo, hi) -%}
-<div class="range" data-tip="Regional value content {{lo}}–{{hi}} % (worst–best). Dashed line: 60 %"><i class="tr"></i><i class="ref" style="left:60%"></i>
-<i class="rg" style="left:{{lo}}%;width:{{ [hi-lo,0.6]|max }}%"></i><i class="d" style="left:{{lo}}%"></i><i class="d" style="left:{{hi}}%"></i></div>
+<span class="src">{% if f.kind == 'claim' %}our record · {% endif %}<a href="/doc?id={{ f.doc_id|urlencode }}&q={{ (f.value or '')|string|urlencode }}">{{ f.doc_id.split('/')[-1] }}</a>{% if f.page and f.page > 1 %} p.{{f.page}}{% endif %}</span>
 {%- endmacro %}

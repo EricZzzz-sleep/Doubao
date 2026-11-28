@@ -206,7 +206,6 @@ def hs_suggestions(con, pn, lines=None):
             main_key = "steel"
         else:
             main_key = main
-        steel = comp.get("steel", 0) + comp.get("stainless", 0)
         mat = next(m for m in MATERIALS if m[0] == (main if main != "stainless" else "stainless"))
         parts = ", ".join(f"{k} {v:.2f} kg" for k, v in sorted(comp.items(), key=lambda x: -x[1]))
         why = f"Essential character from the main material by mass in the BOM ({parts})."

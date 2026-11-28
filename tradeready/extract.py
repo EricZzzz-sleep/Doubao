@@ -14,7 +14,7 @@ import re
 from collections import defaultdict
 
 from . import config, db
-from .lexicon import (CLAIM_PATTERNS, CURRENCY, DOC_SIGNALS, LABELS, REGIONS, RISK_PHRASES, STANDARDS,
+from .lexicon import (CLAIM_PATTERNS, CURRENCY, DOC_SIGNALS, LABELS, RISK_PHRASES, STANDARDS,
                       country_code, fold, is_unknown_origin)
 from .profile import Profile, add_party
 from .tables import looks_like_code, num, read_tables
@@ -310,7 +310,6 @@ def _signals(text):
 
 def extract_documents(ctx):
     con = ctx.con
-    prof = ctx.prof
     items_re, prods_re = code_regex(ctx.items), code_regex(ctx.products)
     lots_re = code_regex(ctx.lots)
     for d in relevant_docs(con):
@@ -323,7 +322,6 @@ def extract_documents(ctx):
         did, role, author = d["id"], d["author_role"], d["author"]
         third = role not in ("self",)
         sig = _signals(full)
-        kind = "evidence" if third and role != "customer" else "claim"
         for pg, text in pages:
             lines = text.splitlines()
             # ---- origin certifications
@@ -449,10 +447,6 @@ def _origin_cert(ctx, d, text, items_re, prods_re):
     con, prof, did = ctx.con, ctx.prof, d["id"]
     subj = "CERT:" + did.rsplit("/", 1)[-1].rsplit(".", 1)[0]
     ft = fold(text)
-    exp_seg = ""
-    m = re.search(r"exporter", ft)
-    if m:
-        exp_seg = ft[m.start():m.start() + 300]
     if d["author_role"] == "customer" or d["ext"] in (".eml", ".docx"):
         return  # requests, procedures and emails that mention certificates are not certificates
     outgoing = d["author_role"] == "self"

@@ -28,7 +28,7 @@ OUT_DIR = Path(os.environ.get("TR_OUT", ROOT / "out"))
 
 def set_data_dir(path):
     """Switch company folder (each company gets its own database and review log)."""
-    global DATA_DIR, DB_PATH, REVIEWS_PATH, WEBSITE_DIR, SETTINGS
+    global DATA_DIR
     DATA_DIR = Path(path).resolve()
     _derive()
 

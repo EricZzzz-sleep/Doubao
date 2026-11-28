@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from .. import analysis, auth, config, dashboard, db, llm, rules
+from .. import analysis, auth, config, dashboard, db, llm
 from ..ingest import file_path
 from ..profile import Profile
 
@@ -99,22 +99,14 @@ def render(request, name, active=None, crumb=None, **ctx):
 
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
+    hero = {"item": "PART", "supplier": "Supplier"}
     with db.connect() as con:
-        stats = dashboard.admin_stats(con)
-        flags = [f for f in _flags(con, status="open") if f["severity"] == "blocker"][:4]
-        conflict = next((f for f in _flags(con) if f["rule"] == "origin_conflict"), None)
-        prof = Profile(con)
-        hero = {"item": "INPUT", "supplier": "Supplier", "verdict": "Origin unproven", "detail": "Records vs evidence"}
-        if conflict:
-            sup = (db.facts(con, conflict["subject"], "supplier") or [{"value": None}])[0]["value"]
-            hero = {"item": conflict["subject"], "supplier": prof.short(sup) if sup else "Supplier",
-                    "verdict": "Origin unproven", "detail": "Records say one thing, evidence another"}
-    preview = {"company": stats["company"] or "", "files": sum(stats["docs"].values()), "facts": stats["facts"],
-               "blockers": stats["sev"].get("blocker", 0), "ready": sum(p["ready"] for p in stats["products"]),
-               "products": len(stats["products"]), "flags": flags}
+        f = next((x for x in _flags(con) if x["rule"] in ("origin_conflict", "origin_unknown")), None)
+        if f:
+            sup = (db.facts(con, f["subject"], "supplier") or [{"value": None}])[0]["value"]
+            hero = {"item": f["subject"], "supplier": Profile(con).short(sup) if sup else "Supplier"}
     return tpl.TemplateResponse(request, "landing.html", {
-        "user": request.session.get("user"), "github": GITHUB, "companies": auth.companies(), "hero": hero,
-        "preview": preview, "roles": auth.demo_accounts_for_display()[:4], "passports": _public_passports()})
+        "user": request.session.get("user"), "github": GITHUB, "hero": hero, "passports": _public_passports()})
 
 
 def _public_passports():
@@ -167,36 +159,22 @@ def switch(request: Request, company: str):
 
 # ------------------------------------------------------------------ admin workspace
 
-@app.get("/dashboard")
-def old_dashboard():
-    return RedirectResponse("/overview", status_code=301)
-
-
 @app.get("/overview", response_class=HTMLResponse)
 def overview(request: Request):
     with db.connect() as con:
         s = dashboard.admin_stats(con)
-        nxt = [f for f in _flags(con, status="open") if f["severity"] == "blocker"][:5]
-    for p in s["products"]:
-        if p["kind"] == "trade":
-            p["bar"] = dashboard.svg_bar(p["segs"], p["total"])
-    return render(request, "overview.html", "overview", "Overview", s=s, next=nxt,
-                  labels=dashboard.STATUS_LABEL, colors=dashboard.STATUS_COLOR)
+        nxt = [f for f in _flags(con, status="open") if f["severity"] == "blocker"][:4]
+    return render(request, "overview.html", "overview", "Home", s=s, next=nxt)
 
 
 @app.get("/review", response_class=HTMLResponse)
-def review(request: Request, f: str = "open", q: str = ""):
+def review(request: Request):
     with db.connect() as con:
         allf = _flags(con)
-    counts = {"open": sum(x["status"] == "open" for x in allf), "all": len(allf),
-              "done": sum(x["status"] != "open" for x in allf)}
-    for sev in ("blocker", "warning", "info"):
-        counts[sev] = sum(x["status"] == "open" and x["severity"] == sev for x in allf)
-    pick = {"open": lambda x: x["status"] == "open", "done": lambda x: x["status"] != "open", "all": lambda x: True}
-    rows = [x for x in allf if pick.get(f, lambda x: x["status"] == "open" and x["severity"] == f)(x)]
-    if q:
-        rows = [x for x in rows if q.lower() in (x["title"] + " " + x["detail"] + " " + (x["product"] or "")).lower()]
-    return render(request, "review.html", "review", "Review queue", rows=rows, counts=counts, f=f, q=q)
+    must = [x for x in allf if x["status"] == "open" and x["severity"] == "blocker"]
+    check = [x for x in allf if x["status"] == "open" and x["severity"] == "warning"]
+    done = [x for x in allf if x["status"] != "open"]
+    return render(request, "review.html", "review", "To fix", must=must, check=check, done=done)
 
 
 @app.get("/flag", response_class=HTMLResponse)
@@ -230,24 +208,15 @@ def api_explain(key: str):
             return {"error": f"AI request failed: {str(e)[:120]}"}
 
 
-@app.get("/products", response_class=HTMLResponse)
-def products(request: Request):
-    with db.connect() as con:
-        s = dashboard.admin_stats(con)
-    for p in s["products"]:
-        if p["kind"] == "trade":
-            p["bar"] = dashboard.svg_bar(p["segs"], p["total"])
-    return render(request, "products.html", "products", "Products", products=s["products"])
-
-
 @app.get("/product/{pn}", response_class=HTMLResponse)
 def product(request: Request, pn: str):
     with db.connect() as con:
         if not analysis.product(con, pn):
             raise HTTPException(404)
         a = analysis.cusma_analysis(con, pn)
-        fl = _flags(con, pn)
-    return render(request, "product.html", "products", pn, a=a, flags=fl, pn=pn)
+        fl = _flags(con, pn) + [f for f in _flags(con, status="open")
+                                if f["product"] is None and not f["key"].startswith("dpp:")]
+    return render(request, "product.html", "overview", pn, a=a, flags=fl, pn=pn)
 
 
 def _certificate(con, subject=None):
@@ -284,7 +253,7 @@ def certificate(request: Request, subject: str | None = None):
     with db.connect() as con:
         c = _certificate(con, subject)
         certs = list(analysis.outgoing_certs(con))
-    return render(request, "certificate.html", "certificate", "Origin certificate", c=c, certs=certs)
+    return render(request, "certificate.html", "overview", "Certificate", c=c, certs=certs)
 
 
 DPP_TEXT = {
@@ -318,20 +287,9 @@ def passport(request: Request, pn: str, lang: str = "en", view: str = "public"):
         dpp_flags = {f["subject"][4:]: f for f in _flags(con, pn) if f["subject"].startswith("DPP:")}
     url = f"{str(request.base_url).rstrip('/')}/dpp/{pn}?company={request.state.company}&lang={lang}"
     layout = "app.html" if user and user["role"] == "admin" else "site.html"
-    return render(request, "dpp.html", "products", f"{pn} passport", d=d, lang=lang, view=view, qr=_qr_svg(url),
+    return render(request, "dpp.html", "overview", f"{pn} passport", d=d, lang=lang, view=view, qr=_qr_svg(url),
                   dpp_flags=dpp_flags, T=DPP_TEXT[lang], pn=pn, layout=layout,
                   q=f"&company={request.state.company}" if layout == "site.html" else "")
-
-
-@app.get("/documents", response_class=HTMLResponse)
-def documents(request: Request, status: str = "", q: str = ""):
-    with db.connect() as con:
-        sql = "SELECT * FROM documents" + (" WHERE status=?" if status else "") + " ORDER BY id"
-        rows = [dict(r) for r in con.execute(sql, (status,) if status else ())]
-        counts = {r["doc_id"]: r["n"] for r in con.execute("SELECT doc_id, COUNT(*) n FROM facts GROUP BY doc_id")}
-    if q:
-        rows = [r for r in rows if q.lower() in (r["id"] + " " + (r["doc_type"] or "")).lower()]
-    return render(request, "documents.html", "documents", "Documents", rows=rows, counts=counts, status=status, q=q)
 
 
 @app.get("/doc", response_class=HTMLResponse)
@@ -347,7 +305,7 @@ def doc(request: Request, id: str, page: int = 1, q: str = ""):
                 "SELECT page, text FROM pages WHERE doc_id=? ORDER BY page", (id,))]
         fs = [dict(r) for r in con.execute("SELECT * FROM facts WHERE doc_id=? ORDER BY page, id", (id,))]
     has_file = file_path(id).exists() and d["status"] != "sensitive"
-    return render(request, "doc.html", "documents", id.rsplit("/", 1)[-1], d=dict(d), pages=pages, facts=fs, q=q,
+    return render(request, "doc.html", None, id.rsplit("/", 1)[-1], d=dict(d), pages=pages, facts=fs, q=q,
                   page=page, has_file=has_file, is_image=id.lower().endswith((".jpg", ".jpeg", ".png")),
                   is_pdf=id.lower().endswith(".pdf"))
 
@@ -365,32 +323,6 @@ def raw(id: str):
     return FileResponse(p, media_type=mimetypes.guess_type(p.name)[0] or "application/octet-stream")
 
 
-@app.get("/fact/{fid}", response_class=HTMLResponse)
-def fact(request: Request, fid: int):
-    with db.connect() as con:
-        f = con.execute("SELECT * FROM facts WHERE id=?", (fid,)).fetchone()
-        if not f:
-            raise HTTPException(404)
-        related = [dict(r) for r in con.execute(
-            "SELECT * FROM facts WHERE subject=? AND id!=? ORDER BY attribute LIMIT 60", (f["subject"], fid))]
-    return render(request, "fact.html", "documents", f"Fact #{fid}", f=dict(f), related=related)
-
-
-@app.post("/facts/review")
-def review_fact(request: Request, id: int = Form(...), decision: str = Form(...), note: str = Form(""),
-                back: str = Form("/overview")):
-    who = request.session["user"]["email"]
-    now = datetime.now().isoformat(timespec="seconds")
-    with db.connect() as con:
-        r = con.execute("SELECT key FROM facts WHERE id=?", (id,)).fetchone()
-        if not r:
-            raise HTTPException(404)
-        con.execute("UPDATE facts SET status=?, reviewer=?, note=?, reviewed_at=? WHERE id=?", (decision, who, note, now, id))
-        db.save_review("facts", r["key"], decision, who, note, now)
-        rules.run(con, verbose=False)
-    return RedirectResponse(back, status_code=303)
-
-
 @app.get("/ask", response_class=HTMLResponse)
 def ask_page(request: Request, q: str = ""):
     out = None
@@ -404,7 +336,7 @@ def ask_page(request: Request, q: str = ""):
     sugg = [f"Where do the inputs of {trade[-1]} come from, and which are unproven?"] if trade else []
     sugg += [f"Where was the metal in {p} melted or cast, lot by lot?" for p in dpps[:1]]
     sugg.append("Which supplier certificates are expired or expiring?")
-    return render(request, "ask.html", "ask", "Ask AI", q=q, out=out, suggestions=sugg)
+    return render(request, "ask.html", "ask", "Ask a question", q=q, out=out, suggestions=sugg)
 
 
 # ------------------------------------------------------------------ buyer portal
@@ -420,36 +352,7 @@ def client(request: Request):
     return render(request, "client.html", "client", "My products", items=items, maker=maker, slug=request.state.company)
 
 
-# ------------------------------------------------------------------ JSON API (front door for agents; admin session)
-
-@app.get("/api/company")
-def api_company():
-    with db.connect() as con:
-        prof = Profile(con)
-        return {"company": prof.self_name, "country": prof.self_country,
-                "parties": [dict(r) for r in con.execute("SELECT name, role, country FROM parties")],
-                "trade_products": analysis.trade_products(con), "passport_products": analysis.passport_products(con)}
-
-
-@app.get("/api/products/{pn}/origin")
-def api_origin(pn: str):
-    with db.connect() as con:
-        a = analysis.cusma_analysis(con, pn)
-    return {"product": pn, "as_of": a["as_of"], "agreement": a["agreement"],
-            "regional_value_content_tv_pct": {"worst": a["rvc_tv"][0], "best": a["rvc_tv"][1]},
-            "hs_suggestions": [{k: v for k, v in h.items() if k != "fact"} for h in a["hs"]],
-            "inputs": [{"input": l["input_pn"], "supplier": l["supplier"], "value": l["ext_cost"],
-                        "status": l["origin"]["status"], "countries": l["origin"]["countries"],
-                        "evidence": [{"fact_id": e["id"], "value": e["value"], "doc": e["doc_id"], "page": e["page"]}
-                                     for e in l["origin"]["evidence"]]} for l in a["lines"]],
-            "disclaimer": "Evidence summary, not a legal origin determination."}
-
-
-@app.get("/api/flags")
-def api_flags(status: str = "open", product: str | None = None):
-    with db.connect() as con:
-        return _flags(con, product, None if status == "all" else status)
-
+# ------------------------------------------------------------------ machine-readable passport (public); agents use the MCP server
 
 @app.get("/api/dpp/{pn}")
 def api_dpp(pn: str):
@@ -459,19 +362,3 @@ def api_dpp(pn: str):
         "field": f["key"], "label_en": f["en"], "label_fr": f["fr"], "status": f["status"],
         "value": f["value"] if f["status"] not in ("conflict", "gap") else None,
         "sources": [{"fact_id": s["id"], "doc": s["doc_id"], "page": s["page"]} for s in f["sources"]]} for f in d["fields"]]}
-
-
-@app.get("/api/certificate")
-def api_certificate(subject: str | None = None):
-    with db.connect() as con:
-        c = _certificate(con, subject)
-    return {"ready": c["ready"], "elements": [{"element": e[0], "value": e[1], "note": e[2]} for e in c["elements"]],
-            "blockers": [{"key": b["key"], "title": b["title"]} for b in c["blockers"]]}
-
-
-@app.get("/api/ask")
-def api_ask(q: str):
-    with db.connect() as con:
-        out = llm.ask(con, q)
-    return {"answer": out.get("answer"), "confidence": out.get("confidence"),
-            "citations": [{"fact_id": f["id"], "doc": f["doc_id"], "value": f["value"]} for f in out.get("facts", [])]}

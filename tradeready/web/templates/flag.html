@@ -1,31 +1,31 @@
 {% extends "app.html" %}{% from "ui.html" import icon, pill, src %}
 {% block body %}
-<div class="page-h"><div class="eyebrow"><a href="/review">Review queue</a> / {{ f.rule|replace('_',' ') }}</div><h1 style="font-size:26px">{{ f.title }}</h1>
-<div style="display:flex;gap:8px;margin-top:10px">{{ pill(f.severity) }}{{ pill(f.status) }}{% if f.product %}<span class="tag" style="align-self:center">{{f.product}}</span>{% endif %}</div></div>
+<div class="page-h"><div class="eyebrow"><a href="/review">To fix</a>{% if f.product %} / {{ f.product }}{% endif %}</div><h1 style="font-size:26px">{{ f.title }}</h1>
+<div style="display:flex;gap:8px;margin-top:10px">{{ pill(f.severity) }}{{ pill(f.status) }}</div></div>
 <div class="grid2" style="grid-template-columns:1.3fr 1fr;align-items:start">
 <div class="stack">
-  <div class="card"><div class="card-h"><div><h3>What we found</h3></div></div><div class="card-b prose"><p>{{ f.detail }}</p>{% if f.recommendation %}<p class="muted">Next step: {{ f.recommendation }}</p>{% endif %}</div></div>
-  <div class="card"><div class="card-h"><div><h3>Evidence</h3><p>{{ f.evidence|length }} source{{ 's' if f.evidence|length != 1 }}. Open any to see the original page.</p></div></div>
-  <div class="card-b">{% for e in f.evidence %}<div class="ev"><div class="k">{{ e.subject }}<div class="faint tiny">{{ e.attribute }}</div></div><div><div class="v">{{ e.value }}</div>{% if e.snippet %}<div class="small muted">“{{ e.snippet[:180] }}”</div>{% endif %}{{ src(e) }}</div></div>
-  {% else %}<div class="muted small">This finding comes from the structure of the data rather than one document.</div>{% endfor %}</div></div>
+  <div class="card"><div class="card-b prose" style="padding-top:18px"><div class="eyebrow">What’s wrong</div><p>{{ f.detail }}</p>
+  {% if f.recommendation %}<div class="eyebrow" style="margin-top:14px">What to do</div><p>{{ f.recommendation }}</p>{% endif %}</div></div>
+  <div class="card" id="ai"><div class="card-b" style="padding-top:18px">
+  <button class="btn primary" id="ai-btn" {% if not ai %}disabled{% endif %}>{{ icon('sparkle') }}{{ 'Explain it and write the email' if ai else 'AI is off on this server' }}</button>
+  <div id="ai-out" style="margin-top:12px"></div></div></div>
+  {% if f.evidence %}<details class="card fold"><summary>See the {{ f.evidence|length }} document{{ 's' if f.evidence|length != 1 }} behind this</summary><div class="card-b">
+  {% for e in f.evidence %}<div class="ev"><div class="k">{{ e.subject }}</div><div><div class="v">{{ e.value }}</div>{{ src(e) }}</div></div>{% endfor %}</div></details>{% endif %}
 </div>
-<div class="stack">
-  <div class="card"><div class="card-h"><div><h3>Decision</h3><p>{% if f.reviewer %}{{ f.status|capitalize }} by {{ f.reviewer }} · {{ f.reviewed_at }}{% else %}Recorded with your name.{% endif %}</p></div></div>
-  <form class="card-b" method="post" action="/flags/review"><input type="hidden" name="key" value="{{f.key}}"><input type="hidden" name="back" value="/flag?key={{f.key|urlencode}}">
-  <textarea class="f" name="note" rows="2" placeholder="Note (optional), e.g. “Requested mill declaration from Bayline”">{{ f.note or '' }}</textarea>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">{% if f.status == 'open' %}<button class="btn sm primary" name="decision" value="resolved">{{ icon('check') }}Resolved</button><button class="btn sm" name="decision" value="accepted">Accept risk</button><button class="btn sm" name="decision" value="dismissed">Not an issue</button>{% else %}<button class="btn sm" name="decision" value="open">Reopen</button>{% endif %}</div></form></div>
-  <div class="card" id="ai"><div class="card-h"><div><h3>AI assistant</h3><p>Plain-language explanation and a ready-to-edit email asking for exactly what is missing.</p></div></div>
-  <div class="card-b"><button class="btn sm" id="ai-btn" {% if not ai %}disabled title="Set TR_LLM_* to enable"{% endif %}>{{ icon('sparkle') }}{{ 'Explain & draft email' if ai else 'AI is off on this server' }}</button><div id="ai-out" style="margin-top:12px"></div></div></div>
-</div></div>
+<div class="card"><div class="card-h"><div><h3>Your decision</h3><p>{% if f.reviewer %}{{ f.status|capitalize }} by {{ f.reviewer }}{% else %}Saved with your name.{% endif %}</p></div></div>
+<form class="card-b" method="post" action="/flags/review"><input type="hidden" name="key" value="{{f.key}}"><input type="hidden" name="back" value="/review">
+<textarea class="f" name="note" rows="2" placeholder="Note (optional)">{{ f.note or '' }}</textarea>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">{% if f.status == 'open' %}<button class="btn sm primary" name="decision" value="resolved">{{ icon('check') }}It’s fixed</button><button class="btn sm" name="decision" value="accepted">Accept the risk</button><button class="btn sm" name="decision" value="dismissed">Not a problem</button>{% else %}<button class="btn sm" name="decision" value="open">Reopen</button>{% endif %}</div></form></div>
+</div>
 <script>
 const b=document.getElementById('ai-btn'),o=document.getElementById('ai-out');
 function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
-b&&b.addEventListener('click',async()=>{b.disabled=true;o.innerHTML='<div class="small muted">Reading the evidence…</div>';
+b&&b.addEventListener('click',async()=>{b.disabled=true;o.innerHTML='<div class="small muted">Reading the documents…</div>';
  try{const r=await fetch('/api/explain?key='+encodeURIComponent({{ f.key|tojson }}));const d=await r.json();
  if(d.error){o.innerHTML='<div class="small muted">'+esc(d.error)+'</div>';return}
- const e=d.email||{};o.innerHTML='<p>'+esc(d.explanation)+'</p><p class="small muted">'+esc(d.why_it_matters)+'</p><p class="small"><b>Next step:</b> '+esc(d.next_step)+'</p>'+
- (e.body?'<div class="eyebrow" style="margin:14px 0 6px">Draft email · to '+esc(e.to)+'</div><pre class="doc" id="em">Subject: '+esc(e.subject)+'\n\n'+esc(e.body)+'</pre><button class="btn sm" onclick="navigator.clipboard.writeText(document.getElementById(\'em\').innerText);this.textContent=\'Copied\'">Copy email</button>':'');
- }catch(err){o.innerHTML='<div class="small muted">AI request failed.</div>'}finally{b.disabled=false}});
+ const e=d.email||{};o.innerHTML='<p>'+esc(d.explanation)+'</p><p class="small muted">'+esc(d.why_it_matters)+'</p>'+
+ (e.body?'<div class="eyebrow" style="margin:14px 0 6px">Email to '+esc(e.to)+'</div><pre class="doc" id="em">Subject: '+esc(e.subject)+'\n\n'+esc(e.body)+'</pre><button class="btn sm" onclick="navigator.clipboard.writeText(document.getElementById(\'em\').innerText);this.textContent=\'Copied\'">Copy email</button>':'');
+ }catch(err){o.innerHTML='<div class="small muted">The AI request failed.</div>'}finally{b.disabled=false}});
 if(location.hash==='#ai'&&b&&!b.disabled)b.click();
 </script>
 {% endblock %}

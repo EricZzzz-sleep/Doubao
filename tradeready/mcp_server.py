@@ -8,7 +8,7 @@ try:  # mcp >= 2
 except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server
 
-from . import analysis, db, rules
+from . import analysis, db
 
 mcp = _Server("tradeready-evidence")
 

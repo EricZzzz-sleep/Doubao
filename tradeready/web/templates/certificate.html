@@ -1,16 +1,10 @@
 {% extends "app.html" %}{% from "ui.html" import icon, pill %}
 {% block body %}
-<div class="page-h"><div class="eyebrow">{{ agreement }} certification of origin</div><h1>Origin certificate{% if c.cert %} · {{ short(c.cert.importer) }}{% endif %}</h1>
-<p>A draft for the certifier: the nine minimum data elements, filled from the evidence. It will not say “ready” while a blocker is open.</p></div>
+<div class="page-h"><div class="eyebrow"><a href="/overview">Home</a> / certificate</div><h1>{{ agreement }} certificate of origin{% if c.cert %} for {{ short(c.cert.importer) }}{% endif %}</h1>
+<p>Filled in from your documents. Your certifier reviews and signs it.</p></div>
 {% if certs|length > 1 %}<div class="tabs" style="margin-bottom:12px">{% for s in certs %}<a href="/certificate?subject={{s|urlencode}}" class="{{ 'on' if c.cert and c.cert.subject==s }}">{{ s[5:] }}</a>{% endfor %}</div>{% endif %}
-{% if c.ready %}<div class="banner good">{{ icon('check') }}No open blockers. Ready for the certifier’s review and signature.</div>
-{% else %}<div class="banner crit">{{ icon('x') }}Not ready: {{ c.blockers|length }} open blocker{{ 's' if c.blockers|length != 1 }}.</div>{% endif %}
-<div class="stack" style="margin-top:16px">
-<div class="card"><div class="card-h"><div><h3>Data elements</h3>{% if c.cert %}<p>Existing certificate: <a class="link" href="/doc?id={{c.cert.doc_id|urlencode}}">{{ c.cert.doc_id.split('/')[-1] }}</a></p>{% endif %}</div></div>
-<table class="t">{% for e in c.elements %}<tr><td style="width:28%" class="cell-title">{{e[0]}}</td><td>{{e[1]}}{% if e[2] %}<div class="small muted">{{e[2]}}</div>{% endif %}</td></tr>{% endfor %}</table></div>
-<div class="card"><div class="card-h"><div><h3>Blockers</h3><p>Resolve or consciously accept each one.</p></div></div>
-<table class="t">{% for f in c.blockers %}<tr class="click" data-href="/flag?key={{f.key|urlencode}}"><td><div class="cell-title">{{f.title}}</div><div class="small muted">{{f.recommendation}}</div></td><td class="mono small">{{f.product or '—'}}</td><td>{{ pill(f.severity) }}</td></tr>
-{% else %}<tr><td class="empty">None.</td></tr>{% endfor %}</table></div>
-<p class="tiny faint">Evidence summary for the certifier, not a legal origin determination.</p>
-</div>
+{% if c.ready %}<div class="banner good">{{ icon('check') }}Ready to sign.</div>
+{% else %}<div class="banner crit">{{ icon('x') }}Don’t sign yet: <a class="link" href="/review">{{ c.blockers|length }} thing{{ 's' if c.blockers|length != 1 }} to fix</a>.</div>{% endif %}
+<div class="card" style="margin-top:16px"><table class="t">{% for e in c.elements %}<tr><td style="width:28%" class="cell-title">{{e[0]}}</td><td>{{e[1]}}{% if e[2] %}<div class="small muted">{{e[2]}}</div>{% endif %}</td></tr>{% endfor %}</table></div>
+<p class="tiny faint" style="margin-top:12px">A summary of the evidence, not a legal origin decision.</p>
 {% endblock %}

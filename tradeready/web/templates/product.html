@@ -1,31 +1,29 @@
-{% extends "app.html" %}{% from "ui.html" import icon, pill, src, rvc %}
-{% block body %}{% set p = a.product %}
-<div class="page-h"><div class="eyebrow"><a href="/products">Products</a> / {{ a.agreement }} origin</div><h1>{{pn}} · {{p.name}}</h1>
-<p>{{ short(p.customer) }} <span class="tag">{{p.customer_country}}</span> · customer P/N {{p.customer_pn or '—'}} · drawing {{p.drawing or '—'}} · {{p.mass_kg or '—'}} kg · price {{p.price_cad}} · unit cost {{p.unit_cost}}</p></div>
-<div class="stats">
-  <div class="stat"><div class="n">{{a.rvc_tv[0]}}–{{a.rvc_tv[1]}}%</div><div class="l">Regional value content (transaction value), worst to best</div></div>
-  <div class="stat"><div class="n">{{a.rvc_nc[0]}}–{{a.rvc_nc[1]}}%</div><div class="l">Net cost method (approx.)</div></div>
-  <div class="stat"><div class="n">{{ (100 * a.value_by_status.get('originating',0) / a.material_total)|round|int if a.material_total else 0 }}%</div><div class="l">Material value with proven origin</div></div>
-  <div class="stat"><div class="n">{{ '%02d'|format(flags|selectattr('severity','equalto','blocker')|selectattr('status','equalto','open')|list|length) }}</div><div class="l">Open blockers for this product</div></div>
-</div>
+{% extends "app.html" %}{% from "ui.html" import icon, pill, src %}
+{% block body %}{% set p = a.product %}{% set must = flags|selectattr('severity','equalto','blocker')|selectattr('status','equalto','open')|list %}
+<div class="page-h"><div class="eyebrow"><a href="/overview">Home</a> / {{ pn }}</div><h1>{{ p.name }}</h1>
+<p>For {{ short(p.customer) }} ({{ p.customer_country }}). They need a {{ a.agreement }} certificate of origin to import it duty-free.</p></div>
+
+{% if must %}<div class="banner crit">{{ icon('x') }}Not ready: {{ must|length }} thing{{ 's' if must|length != 1 }} to fix before you can sign the certificate.</div>
+{% else %}<div class="banner good">{{ icon('check') }}Ready. The evidence supports the certificate.</div>{% endif %}
+
 <div class="stack" style="margin-top:16px">
-<div class="card"><div class="card-h"><div><h3>Inputs and evidence</h3><p>What suppliers proved, next to what our own records say. BOM: {{ a.sources[0].split('/')[-1] if a.sources else '—' }}</p></div></div>
-<table class="t"><tr><th>Input</th><th>Supplier</th><th>Value</th><th>HS</th><th>Origin</th><th style="width:30%">Evidence</th></tr>
-{% for l in a.lines %}{% set o = l.origin %}<tr><td><div class="cell-title">{{l.input_pn}}</div><div class="small muted">{{l.description}}{% if l.consumable %} · consumable{% endif %}</div></td>
-<td class="small">{{ short(l.supplier) if l.supplier else '—' }}</td><td class="mono small">{{ '%.2f'|format(l.ext_cost or 0) }}</td><td class="mono small">{{ l.hs or '—' }}</td>
-<td>{{ pill(o.status) }}<div class="tiny faint mono" style="margin-top:4px">{{ o.countries|join(', ') }}</div></td>
-<td class="small">{% for e in o.evidence[:2] %}<div>{{ e.value }} · {{ src(e) }}</div>{% else %}<span class="faint">No supplier evidence</span>{% endfor %}
-{% if o.claims %}<details><summary>Our records say ({{ o.claims|length }})</summary>{% for c in o.claims %}<div>{{ c.value }} · {{ src(c) }}</div>{% endfor %}</details>{% endif %}
-{% for n in o.notes %}<div class="tiny faint">{{ n }}</div>{% endfor %}</td></tr>{% endfor %}</table></div>
-<div class="grid2">
-<div class="card"><div class="card-h"><div><h3>HS classification</h3><p>Suggested for a person to confirm.</p></div></div><div class="card-b">
-{% for h in a.hs %}<div class="ev"><div class="k mono">{{h.code}}</div><div><div class="v">{{h.label}}</div><div class="small muted">{{h.why}}</div>{% if h.on_certificate %}<div class="tiny faint">On our certificate: {{h.on_certificate}}</div>{% endif %}</div></div>{% endfor %}</div></div>
-<div class="card"><div class="card-h"><div><h3>Tariff-shift check</h3><p>Indicative. Does each unproven input change heading?</p></div></div>
-<table class="t"><tr><th>Input</th><th>HS</th>{% for h in a.hs %}<th>vs {{h.code}}</th>{% endfor %}</tr>
-{% for t in a.tariff_shift %}<tr><td class="small">{{t.input}}</td><td class="mono small">{{t.hs}}</td>{% for h in a.hs %}<td>{{ pill('resolved','Yes') if t.shift[h.code] else pill('blocker','No') }}</td>{% endfor %}</tr>
-{% else %}<tr><td colspan="4" class="empty small">Every input has proven origin.</td></tr>{% endfor %}</table></div></div>
-<div class="card"><div class="card-h"><div><h3>Findings for {{pn}}</h3></div><a class="btn sm" href="/certificate">Origin certificate</a></div>
-<table class="t">{% for f in flags %}<tr class="click" data-href="/flag?key={{f.key|urlencode}}"><td class="cell-title">{{f.title}}</td><td>{{ pill(f.severity) }}</td><td>{{ pill(f.status) }}</td></tr>
-{% else %}<tr><td class="empty">No findings.</td></tr>{% endfor %}</table></div>
+{% if must %}<div class="card"><div class="card-h"><div><h3>To fix</h3></div><a class="btn sm" href="/certificate">Certificate draft</a></div>
+<table class="t">{% for f in must %}<tr class="click" data-href="/flag?key={{f.key|urlencode}}"><td><div class="cell-title">{{f.title}}</div><div class="small muted">{{f.recommendation}}</div></td><td class="faint" style="text-align:right">{{ icon('right') }}</td></tr>{% endfor %}</table></div>{% endif %}
+
+<div class="card"><div class="card-h"><div><h3>Where the parts come from</h3><p>Proven means a supplier document backs it up, not just our own records.</p></div></div>
+<table class="t"><tr><th>Part</th><th>Supplier</th><th>Share of cost</th><th>Made in</th></tr>
+{% for l in a.lines if not l.consumable %}{% set o = l.origin %}<tr><td><div class="cell-title">{{ l.description }}</div><div class="tiny faint mono">{{ l.input_pn }}</div></td>
+<td class="small">{{ short(l.supplier) if l.supplier else '—' }}</td>
+<td class="mono small">{{ (100 * (l.ext_cost or 0) / a.material_total)|round|int if a.material_total else 0 }}%</td>
+<td>{{ pill(o.status) }}{% if o.countries %}<div class="tiny faint" style="margin-top:4px">{{ o.countries|join(', ') }}</div>{% endif %}</td></tr>{% endfor %}</table></div>
+
+<details class="card fold"><summary>Details for your customs broker</summary><div class="card-b">
+<p class="small"><b>Regional value content:</b> {{a.rvc_tv[0]}}–{{a.rvc_tv[1]}} % (transaction value, worst to best case) · net cost about {{a.rvc_nc[0]}}–{{a.rvc_nc[1]}} %.</p>
+<p class="small"><b>Suggested HS code:</b> {% for h in a.hs %}{{h.code}} {{h.label}}{% if h.on_certificate %} (on our certificate: {{h.on_certificate}}){% endif %}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}. A broker confirms it.</p>
+{% if a.tariff_shift %}<p class="small"><b>Tariff shift, unproven parts:</b> {% for t in a.tariff_shift %}{{t.input}} ({{t.hs}}){% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+<table class="t" style="margin-top:8px"><tr><th>Part</th><th>Evidence</th></tr>
+{% for l in a.lines %}<tr><td class="small">{{ l.input_pn }}</td><td class="small">{% for e in l.origin.evidence[:2] %}<div>{{ e.value }} · {{ src(e) }}</div>{% else %}<span class="faint">No supplier document</span>{% endfor %}
+{% for c in l.origin.claims[:2] %}<div class="faint">{{ c.value }} · {{ src(c) }}</div>{% endfor %}</td></tr>{% endfor %}</table>
+</div></details>
 </div>
 {% endblock %}

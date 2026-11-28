@@ -4,10 +4,10 @@
 <title>{% block title %}TradeReady | Trade-ready product data{% endblock %}</title><link rel="stylesheet" href="/static/app.css"></head><body>
 <header class="site-nav"><div class="in">
   <a class="brand" href="/">{{ logo() }}TradeReady</a>
-  <nav class="links"><a href="/#product">Product</a><a href="/#workflow">Workflow</a><a href="/#portals">Portals</a><a href="{{github}}">GitHub</a></nav>
+  <nav class="links"><a href="/#how">How it works</a><a href="{{github}}">GitHub</a></nav>
   {% if user %}<a class="btn sm" href="{{ '/overview' if user.role=='admin' else '/client' }}" style="border:0">Open app</a>
   {% else %}<a class="small muted" href="/login">Sign in</a>{% endif %}
-  <a class="btn primary" href="/login?next=/overview">Get started</a>
+  <a class="btn primary" href="/login">Try the demo</a>
 </div></header>
 {% block body %}{% endblock %}
 <div class="wrap"><footer class="site-foot"><a class="brand" href="/" style="font-size:15px">{{ logo() }}TradeReady</a>
