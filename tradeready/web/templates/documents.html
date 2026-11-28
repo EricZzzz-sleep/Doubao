@@ -1,7 +1,12 @@
-{% extends "base.html" %}{% block body %}
-<h1>Documents</h1>
-<p class="small">Filter: <a href="/documents">all</a> · {% for s in ['relevant','superseded','duplicate','junk','sensitive','sponsor'] %}<a href="/documents?status={{s}}">{{s}}</a> · {% endfor %}</p>
-<table><tr><th>File</th><th>Type</th><th>Lang</th><th>Read by</th><th>Status</th><th>Facts</th></tr>
-{% for r in rows %}<tr><td><a href="/doc?id={{r.id|urlencode}}">{{r.id}}</a></td><td>{{r.doc_type}}</td><td>{{r.language}}</td><td>{{r.text_method}}</td>
-<td>{% if r.status!='relevant' %}<span class="pill claim">{{r.status}}</span> <span class="small mut">{{r.status_reason}}{% if r.duplicate_of %} → {{r.duplicate_of.split('/')[-1]}}{% endif %}</span>{% else %}relevant{% endif %}</td><td>{{counts.get(r.id,'')}}</td></tr>{% endfor %}
-</table>{% endblock %}
+{% extends "app.html" %}{% from "ui.html" import icon, pill %}
+{% block body %}
+<div class="page-h"><div class="eyebrow">Company-controlled data room</div><h1>Documents</h1><p>Every file in the folder: what it is, who wrote it, how it was read, and whether it was used.</p></div>
+<div class="card"><div class="card-h"><div><h3>{{ rows|length }} files</h3><p>Classified by content, not file name. Sensitive files are never processed or sent to an AI model.</p></div></div>
+<div class="toolbar"><div class="tabs">{% for k, lab in [('','All'),('relevant','Used'),('superseded','Superseded'),('duplicate','Duplicate'),('junk','Set aside'),('sensitive','Sensitive')] %}<a href="/documents?status={{k}}{% if q %}&q={{q|urlencode}}{% endif %}" class="{{ 'on' if (status or '')==k }}">{{lab}}</a>{% endfor %}</div>
+<form class="search" method="get"><input type="hidden" name="status" value="{{status or ''}}">{{ icon('search') }}<input class="f" name="q" value="{{q}}" placeholder="Search files"></form></div>
+<table class="t"><tr><th>File</th><th>Type</th><th>Lang</th><th>Author</th><th>Read by</th><th>Facts</th><th>Status</th></tr>
+{% for r in rows %}<tr class="click" data-href="/doc?id={{r.id|urlencode}}"><td><div class="cell-title">{{ r.id.split('/')[-1] }}</div><div class="cell-sub">{{ r.folder }}</div></td>
+<td class="small">{{ (r.doc_type or '')|replace('_',' ') }}</td><td class="mono small">{{ r.language }}</td><td class="small">{{ short(r.author) if r.author else '—' }} <span class="faint tiny">{{ r.author_role }}</span></td>
+<td class="mono small">{{ r.text_method }}</td><td class="mono small">{{ counts.get(r.id, '') }}</td><td>{{ pill(r.status) }}</td></tr>
+{% else %}<tr><td colspan="7" class="empty">No files.</td></tr>{% endfor %}</table></div>
+{% endblock %}

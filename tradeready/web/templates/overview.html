@@ -1,0 +1,44 @@
+{% extends "app.html" %}{% from "ui.html" import icon, pill, origin_bar, rvc %}
+{% block body %}
+<div class="page-h"><div class="eyebrow">CUSMA + EU passport readiness</div><h1>Overview</h1>
+<p>What {{ company.split('(')[0].strip() }}’s documents prove today, and what is still missing. Evidence as of {{ as_of }}.</p></div>
+
+<div class="stats">
+  <div class="stat"><div class="n">{{ s.docs.values()|sum }}</div><div class="l">Files read · {{ s.docs.get('relevant',0) }} used, {{ s.docs.get('sensitive',0) }} sensitive never processed</div></div>
+  <div class="stat"><div class="n">{{ s.facts }}</div><div class="l">Facts linked to a source page · {{ s.ai_facts }} by AI</div></div>
+  <div class="stat"><div class="n">{{ '%02d'|format(s.sev.get('blocker',0)) }}</div><div class="l">Open blockers · {{ s.sev.get('warning',0) }} warnings</div></div>
+  <div class="stat"><div class="n">{{ s.products|selectattr('ready')|list|length }}/{{ s.products|length }}</div><div class="l">Products ready to certify or ship</div></div>
+</div>
+
+<div class="stack" style="margin-top:16px">
+{% if next %}<div class="card"><div class="card-h"><div><h3>Do next</h3><p>The blockers standing between you and a signed certificate or a passport you can send.</p></div><a class="btn sm" href="/review">Open review queue</a></div>
+<table class="t"><tr><th>Finding</th><th>Product</th><th>Severity</th><th></th></tr>
+{% for f in next %}<tr class="click" data-href="/flag?key={{f.key|urlencode}}"><td><div class="cell-title">{{f.title}}</div><div class="small muted">{{f.recommendation}}</div></td>
+<td class="mono small">{{ f.product or '—' }}</td><td>{{ pill(f.severity) }}</td>
+<td style="text-align:right"><a class="btn sm" href="/flag?key={{f.key|urlencode}}#ai">{{ icon('mail') }}Draft email</a></td></tr>{% endfor %}</table></div>{% endif %}
+
+<div class="card"><div class="card-h"><div><h3>Products</h3><p>Which products need what, and how much of their material value is proven.</p></div>
+<div class="small muted" style="display:flex;gap:12px;flex-wrap:wrap">{% for k in ['originating','mixed','unknown','non_originating'] %}<span style="display:flex;gap:5px;align-items:center"><i style="width:9px;height:9px;border-radius:2px;background:{{colors[k]}};display:inline-block"></i>{{labels[k]}}</span>{% endfor %}</div></div>
+<table class="t"><tr><th>Product</th><th>Customer</th><th>Needs</th><th style="width:22%">Evidence</th><th style="width:18%">Regional content</th><th>Status</th></tr>
+{% for p in s.products %}<tr class="click" data-href="{{ '/product/' ~ p.pn if p.kind=='trade' else '/dpp/' ~ p.pn ~ '?view=internal' }}">
+<td><div class="cell-title">{{p.pn}}</div><div class="small muted">{{p.name}}</div></td>
+<td>{{p.customer}} <span class="tag">{{p.country}}</span></td>
+<td class="small">{{ s.agreement ~ ' certificate' if p.kind=='trade' else 'EU product passport' }}</td>
+<td>{% if p.kind=='trade' %}{{ origin_bar(p.bar.parts) }}{% else %}<div class="bar">{% for n,c,lab in [(p.fields_ok,'#0aac23','Backed by a document'),(p.fields_total-p.fields_ok-p.fields_conflict-p.fields_gap,'#fbb315','Needs review'),(p.fields_gap,'#f18a59','Missing'),(p.fields_conflict,'#dc3c3d','Contradicts evidence')] if n>0 %}<span style="flex:{{n}};background:{{c}}" data-tip="{{lab}}: {{n}} field(s)"></span>{% endfor %}</div>{% endif %}</td>
+<td>{% if p.kind=='trade' %}{{ rvc(p.rvc[0] or 0, p.rvc[1] or 0) }}<div class="tiny faint mono">{{p.rvc[0]}}–{{p.rvc[1]}} %</div>{% else %}<span class="faint small">—</span>{% endif %}</td>
+<td>{{ pill('ready' if p.ready else 'blocked', None if p.ready else (p.blockers ~ ' blocker' ~ ('s' if p.blockers != 1 else ''))) }}</td></tr>{% endfor %}</table></div>
+
+<div class="grid2">
+<div class="card"><div class="card-h"><div><h3>Issues by type</h3><p>Open findings across all products.</p></div></div>
+<div class="card-b">{% set mx = (s.rules|map(attribute=1)|max) if s.rules else 1 %}
+{% for name, n in s.rules %}<div style="display:grid;grid-template-columns:1fr 120px 24px;gap:10px;align-items:center;padding:4px 0" class="small">
+<span>{{name}}</span><span class="bar" style="min-width:0;background:none"><span style="flex:none;width:{{ 100*n/mx }}%;background:#8ab4ff" data-tip="{{name}}: {{n}}"></span></span><span class="mono faint">{{n}}</span></div>{% endfor %}</div></div>
+<div class="card"><div class="card-h"><div><h3>Suppliers</h3><p>Origin proof, approval and certificates per supplier.</p></div></div>
+<table class="t"><tr><th>Supplier</th><th>Inputs</th><th>Approved</th><th>Certificate</th><th>Issues</th></tr>
+{% for x in s.suppliers %}<tr><td><div class="cell-title">{{x.name}}</div><div class="cell-sub">{{x.country or '—'}}</div></td><td class="mono small">{{x.inputs}}</td>
+<td>{% if x.approved is none %}<span class="faint">—</span>{% elif x.approved %}{{ pill('resolved','Yes') }}{% else %}{{ pill('blocker','No') }}{% endif %}</td>
+<td>{% if x.cert=='expired' %}{{ pill('blocker','Expired') }}{% elif x.cert=='valid' %}{{ pill('resolved','Valid') }}{% else %}<span class="faint small">None</span>{% endif %}</td>
+<td class="mono small">{{x.flags}}</td></tr>{% endfor %}</table></div>
+</div>
+</div>
+{% endblock %}

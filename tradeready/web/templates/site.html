@@ -1,0 +1,15 @@
+{% from "ui.html" import icon, logo %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0a0a"><meta name="description" content="TradeReady turns a small manufacturer's documents into CUSMA origin evidence and EU Digital Product Passports, every value linked to its source.">
+<title>{% block title %}TradeReady | Trade-ready product data{% endblock %}</title><link rel="stylesheet" href="/static/app.css"></head><body>
+<header class="site-nav"><div class="in">
+  <a class="brand" href="/">{{ logo() }}TradeReady</a>
+  <nav class="links"><a href="/#product">Product</a><a href="/#workflow">Workflow</a><a href="/#portals">Portals</a><a href="{{github}}">GitHub</a></nav>
+  {% if user %}<a class="btn sm" href="{{ '/overview' if user.role=='admin' else '/client' }}" style="border:0">Open app</a>
+  {% else %}<a class="small muted" href="/login">Sign in</a>{% endif %}
+  <a class="btn primary" href="/login?next=/overview">Get started</a>
+</div></header>
+{% block body %}{% endblock %}
+<div class="wrap"><footer class="site-foot"><a class="brand" href="/" style="font-size:15px">{{ logo() }}TradeReady</a>
+<span>Trade-ready product data, with the company in control</span><span><a href="{{github}}">GitHub</a> · <a href="/login">Sign in</a></span></footer></div>
+</body></html>

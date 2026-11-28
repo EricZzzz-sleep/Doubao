@@ -1,6 +1,0 @@
-{% extends "base.html" %}{% from "_macros.html" import flagrow %}{% block body %}
-<h1>Review queue</h1>
-<p class="small">{% for s in ['open','resolved','accepted','dismissed','all'] %}<a href="/flags?status={{s}}" {% if s==status %}style="font-weight:700"{% endif %}>{{s|capitalize}}</a>{% if not loop.last %} · {% endif %}{% endfor %}
-<span class="mut"> · Rules and AI suggest; you decide. Decisions are kept.</span></p>
-{% for f in rows %}{{ flagrow(f, '/flags?status='+status) }}{% else %}<p>Nothing here.</p>{% endfor %}
-{% endblock %}

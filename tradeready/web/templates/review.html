@@ -1,0 +1,12 @@
+{% extends "app.html" %}{% from "ui.html" import icon, pill %}
+{% block body %}
+<div class="page-h"><div class="eyebrow">Human in the loop</div><h1>Review queue</h1><p>Rules and AI find the problems; a person decides. Every finding links to the documents behind it.</p></div>
+<div class="card"><div class="card-h"><div><h3>Findings</h3><p>{{ rows|length }} shown · decisions are kept with your name.</p></div></div>
+<div class="toolbar"><div class="tabs">
+{% for k, lab in [('open','Open'),('blocker','Blockers'),('warning','Warnings'),('info','Info'),('done','Decided'),('all','All')] %}<a href="/review?f={{k}}{% if q %}&q={{q|urlencode}}{% endif %}" class="{{ 'on' if f==k }}">{{lab}} <span class="faint mono tiny">{{ counts[k] }}</span></a>{% endfor %}</div>
+<form class="search" method="get"><input type="hidden" name="f" value="{{f}}">{{ icon('search') }}<input class="f" name="q" value="{{q}}" placeholder="Search findings"></form></div>
+<table class="t"><tr><th>Finding</th><th>Product</th><th>Severity</th><th>Status</th><th></th></tr>
+{% for r in rows %}<tr class="click" data-href="/flag?key={{r.key|urlencode}}"><td><div class="cell-title">{{r.title}}</div><div class="cell-sub">{{ r.rule|replace('_',' ') }}</div></td>
+<td class="mono small">{{ r.product or '—' }}</td><td>{{ pill(r.severity) }}</td><td>{{ pill(r.status) }}</td><td class="faint">{{ icon('right') }}</td></tr>
+{% else %}<tr><td colspan="5" class="empty">Nothing here.</td></tr>{% endfor %}</table></div>
+{% endblock %}

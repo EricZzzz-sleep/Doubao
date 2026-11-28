@@ -1,17 +1,14 @@
-{% extends "public_base.html" %}{% block title %}Client portal · TradeReady{% endblock %}{% block body %}
-<h1>{{ user.customer }}</h1>
-<p class="mut">Products you buy from {{ maker.rstrip(".") }}. Status is updated from the supplier's evidence file.</p>
-{% for i in items %}<div class="card">
-<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-<div><b style="font-size:17px">{{i.pn}}</b> · {{i.name}} <span class="small mut">(your P/N {{i.customer_pn or '—'}})</span></div>
-<div>{% if i.ready %}<span class="pill ok">✓ Ready</span>{% else %}<span class="pill wait">⏳ In progress</span>{% endif %}</div></div>
-{% if i.kind == 'trade' %}
-<table style="margin-top:8px"><tr><td style="width:40%">{{i.agreement}} certification of origin</td><td>{% if i.ready %}Available on request{% else %}Being completed: {{i.open_items}} open item(s) on the supplier side{% endif %}</td></tr>
-<tr><td>HS classification (proposed)</td><td>{{i.hs or '—'}} <span class="small mut">to be confirmed by a customs broker</span></td></tr>
-<tr><td>Blanket period</td><td>{{i.period or 'not issued yet'}}</td></tr></table>
+{% extends "app.html" %}{% from "ui.html" import icon, pill %}
+{% block body %}
+<div class="page-h"><div class="eyebrow">Buyer portal · read-only</div><h1>{{ user.customer }}</h1><p>Products you buy from {{ maker.rstrip('.') }}. Status updates as the supplier’s evidence is verified.</p></div>
+<div class="stack">{% for i in items %}<div class="card"><div class="card-h"><div><h3>{{i.pn}} · {{i.name}}</h3><p>Your P/N {{ i.customer_pn or '—' }}</p></div>{{ pill('ready' if i.ready else 'progress') }}</div>
+<table class="t">{% if i.kind == 'trade' %}
+<tr><td style="width:36%" class="muted">{{i.agreement}} certification of origin</td><td>{% if i.ready %}Available on request{% else %}Being completed: {{ i.open_items }} open item{{ 's' if i.open_items != 1 }} on the supplier side{% endif %}</td></tr>
+<tr><td class="muted">HS classification (proposed)</td><td class="mono">{{ i.hs or '—' }} <span class="small muted" style="font-family:var(--font)">to be confirmed by a customs broker</span></td></tr>
+<tr><td class="muted">Blanket period</td><td>{{ i.period or 'Not issued yet' }}</td></tr>
 {% else %}
-<table style="margin-top:8px"><tr><td style="width:40%">Digital Product Passport</td><td><a href="/dpp/{{i.pn}}?company={{slug}}">Open passport</a> · <a href="/dpp/{{i.pn}}?company={{slug}}&lang=fr">FR</a></td></tr>
-<tr><td>Fields verified</td><td>{{i.fields - i.pending}} of {{i.fields}}{% if i.pending %} · {{i.pending}} pending verification{% endif %}</td></tr></table>
-{% endif %}</div>{% else %}<div class="card mut">No products found for your account.</div>{% endfor %}
-<p class="small mut">Questions? Contact your supplier. This portal shows evidence status only; it is not a legal origin determination.</p>
+<tr><td style="width:36%" class="muted">Digital Product Passport</td><td><a class="link" href="/dpp/{{i.pn}}?company={{slug}}">Open passport</a> · <a class="link" href="/dpp/{{i.pn}}?company={{slug}}&lang=fr">Français</a></td></tr>
+<tr><td class="muted">Fields verified</td><td>{{ i.fields - i.pending }} of {{ i.fields }}{% if i.pending %} · {{ i.pending }} pending verification{% endif %}</td></tr>
+{% endif %}</table></div>{% else %}<div class="card empty">No products for your account.</div>{% endfor %}</div>
+<p class="tiny faint" style="margin-top:14px">Evidence status only, not a legal origin determination.</p>
 {% endblock %}

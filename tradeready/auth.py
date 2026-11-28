@@ -114,7 +114,7 @@ def demo_users():
     admin_pw = os.environ.get("TR_ADMIN_PASSWORD", "admin-demo")
     client_pw = os.environ.get("TR_CLIENT_PASSWORD", "client-demo")
     out = {"admin@tradeready.demo": {"role": "admin", "company": None, "customer": None, "password": admin_pw,
-                                     "label": "Manufacturer admin (all companies)"}}
+                                     "label": "Manufacturer admin (all companies)", "short": "Manufacturer admin"}}
     for slug, c in companies().items():
         db = config.OUT_DIR / f"{slug}.sqlite"
         if not db.exists():
@@ -131,7 +131,8 @@ def demo_users():
                     continue  # a client portal only makes sense for export customers
                 email = f"{_slug(cust.split('(')[0]).split('-')[0]}@client.demo"
                 out[email] = {"role": "client", "company": slug, "customer": cust, "password": client_pw,
-                              "label": f"{cust} — customer of {c['name']}"}
+                              "label": f"{cust} — customer of {c['name']}",
+                              "short": f"Buyer · {cust.split()[0]} ({cc})"}
         finally:
             con.close()
     _DEMO = out
@@ -142,7 +143,8 @@ def demo_accounts_for_display():
     if os.environ.get("TR_USERS") or (config.OUT_DIR / "users.json").exists():
         return []
     d = demo_users()
-    return [{"email": e, "password": u["password"], "role": u["role"], "label": u.get("label", "")} for e, u in d.items()]
+    return [{"email": e, "password": u["password"], "role": u["role"], "label": u.get("label", ""),
+             "short": u.get("short", e)} for e, u in d.items()]
 
 
 def authenticate(email, pw):

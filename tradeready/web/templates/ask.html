@@ -1,7 +1,12 @@
-{% extends "base.html" %}{% from "_macros.html" import src %}{% block body %}
-<h1>Ask your documents</h1>
-<form><input name="q" value="{{q}}" size="80" placeholder="e.g. Where was the aluminium in our EU product cast? Which inputs have no origin proof?"> <button>Ask</button></form>
-<p class="small mut">Answers come only from extracted facts, with citations. {% if not ai %}AI is off: set TR_LLM_BASE_URL and TR_LLM_API_KEY in .env.{% endif %}</p>
-{% if out %}<div class="card"><p>{{out.answer}}</p>{% if out.confidence %}<span class="pill info">{{out.confidence}} confidence</span>{% endif %}</div>
-<h2>Cited facts</h2>{% for f in out.facts %}<div>· <b>#{{f.id}}</b> {{f.subject}} <i>{{f.attribute}}</i> = {{f.value}} — {{ src(f) }}</div>{% else %}<p class="mut">No citations.</p>{% endfor %}{% endif %}
+{% extends "app.html" %}{% from "ui.html" import icon, pill, src %}
+{% block body %}
+<div class="page-h"><div class="eyebrow">Company knowledge store</div><h1>Ask AI</h1><p>Answers come only from facts extracted from your documents, with citations. Evidence outranks claims.</p></div>
+<form class="card" style="padding:14px;display:flex;gap:10px" method="get"><input class="f" name="q" value="{{q}}" placeholder="Ask about origin, lots, certificates, HS codes…" style="height:40px"><button class="btn primary square" style="height:40px">{{ icon('sparkle') }}Ask</button></form>
+{% if not q %}<div class="tabs" style="margin-top:12px">{% for s in suggestions %}<a href="/ask?q={{s|urlencode}}" style="border:1px solid var(--line-2)">{{s}}</a>{% endfor %}</div>{% endif %}
+{% if not ai %}<p class="small muted">AI is off on this server (set TR_LLM_BASE_URL and TR_LLM_API_KEY).</p>{% endif %}
+{% if out %}<div class="card" style="margin-top:16px"><div class="card-b" style="padding-top:18px"><div style="font-size:16px;line-height:1.6">{{ out.answer }}</div>
+{% if out.confidence %}<div style="margin-top:10px">{{ pill('info', out.confidence ~ ' confidence') }}</div>{% endif %}</div></div>
+<div class="card" style="margin-top:16px"><div class="card-h"><div><h3>Cited facts</h3></div></div><table class="t">
+{% for f in out.facts %}<tr class="click" data-href="/fact/{{f.id}}"><td class="mono small">#{{f.id}}</td><td class="small">{{f.subject}} · <span class="muted">{{f.attribute}}</span></td><td class="cell-title">{{f.value}}</td><td>{{ src(f) }}</td></tr>
+{% else %}<tr><td class="empty">No citations.</td></tr>{% endfor %}</table></div>{% endif %}
 {% endblock %}

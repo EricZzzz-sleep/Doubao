@@ -1,18 +1,62 @@
-{% extends "public_base.html" %}{% block body %}
-<h1>Turn a manufacturer's paperwork mountain into evidence a customs broker and an EU buyer can trust.</h1>
-<p class="mut" style="max-width:780px">Only 38&nbsp;% of U.S. imports from Canada used CUSMA in 2024, even though 94&nbsp;% qualified for duty-free entry (RBC Economics, 2025).
-The barrier is paperwork. TradeReady reads a company's whole folder (invoices, mill certificates, supplier declarations, BOMs, emails, scans; English, French, Spanish),
-learns who its suppliers and customers are, traces every input to its origin with the source page, and flags what is missing before anyone signs a CUSMA
-certificate or sends an EU Digital Product Passport. The company keeps its data; people approve what the AI proposes.</p>
-<p><a class="btn" href="/login?next=/dashboard">Admin portal</a> &nbsp; <a class="btn alt" href="/login?next=/client">Client portal</a></p>
-<div class="grid">
-<div class="card"><b>For the manufacturer (admin)</b><p class="small mut">Dashboard, review queue, origin per input and per lot, regional value content range, HS suggestions, draft certificate that refuses to say "ready" while blockers are open, AI explanations and draft supplier emails, Ask your documents.</p></div>
-<div class="card"><b>For their customers (client)</b><p class="small mut">Only their own products: certificate readiness and HS code for CUSMA goods, and the Digital Product Passport for EU goods. No internal notes, no other customers.</p></div>
-<div class="card"><b>Universal</b><p class="small mut">No company-specific code. Running on {{companies|length}} different manufacturers right now: {% for s,c in companies.items() %}{{c.name}}{% if not loop.last %}, {% endif %}{% endfor %}.</p></div>
+{% extends "site.html" %}{% from "ui.html" import icon, pill %}
+{% block body %}
+<div class="wrap">
+<section class="hero">
+  <div>
+    <span class="chip">{{ icon('globe') }}CUSMA origin · EU Digital Product Passport</span>
+    <h1>Prove where it’s from.<br>Ship it with proof.</h1>
+    <p class="lead">TradeReady reads a small manufacturer’s website and messy document folder, traces every input to its supplier and country of origin, and turns it into a CUSMA certificate and an EU product passport, with every value linked to its source page.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn primary" href="/login?next=/overview">Explore live demo {{ icon('arrow') }}</a><a class="btn" href="#workflow">How it works {{ icon('down') }}</a></div>
+  </div>
+  <div class="scan">
+    <div class="hdr"><span style="display:flex;gap:8px;align-items:center">{{ icon('scan') }}EVIDENCE TRACE</span><span>{{ hero.item }}</span></div>
+    <div class="docstack"><div></div><div></div><div></div></div>
+    <div class="float" style="left:18px;top:92px">{{ icon('link') }}<div><b>Input linked</b><span>{{ hero.item }} · {{ hero.supplier }}</span></div></div>
+    <div class="float" style="right:18px;top:196px">{{ icon('alert') }}<div><b>{{ hero.verdict }}</b><span>{{ hero.detail }}</span></div></div>
+    <div class="ftr">INVOICE / MILL CERTIFICATE / ORIGIN DECLARATION</div>
+  </div>
+</section>
+
+<section id="product" class="frame">
+  <div class="bar3"><div class="dots"><i></i><i></i><i></i></div><span>{{ icon('lock') }} tradeready / workspace</span><a href="/login?next=/overview" style="color:var(--text)">Open demo ↗</a></div>
+  <div style="display:grid;grid-template-columns:220px 1fr">
+    <div style="border-right:1px solid var(--line);padding:16px 12px" class="nav">
+      <div class="ws" style="margin-bottom:12px"><div class="av">{{ preview.company[0] }}</div><div><div class="nm">{{ preview.company.split('(')[0] }}</div><div class="sub">Trade workspace</div></div></div>
+      <a class="on">{{ icon('grid') }}Overview</a><a>{{ icon('alert') }}Review queue</a><a>{{ icon('box') }}Products</a><a>{{ icon('filecheck') }}Origin certificate</a><a>{{ icon('folder') }}Documents</a>
+    </div>
+    <div style="padding:20px 22px">
+      <div class="eyebrow">CUSMA + EU passport readiness</div><h2 style="font-size:26px;margin:6px 0 16px">Overview</h2>
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat"><div class="n">{{ preview.files }}</div><div class="l">Files read</div></div>
+        <div class="stat"><div class="n">{{ preview.facts }}</div><div class="l">Facts with a source</div></div>
+        <div class="stat"><div class="n">{{ '%02d'|format(preview.blockers) }}</div><div class="l">Open blockers</div></div>
+        <div class="stat"><div class="n">{{ preview.ready }}/{{ preview.products }}</div><div class="l">Products ready</div></div>
+      </div>
+      <div class="card"><div class="card-h"><div><h3>Review queue</h3><p>What the rules and AI found in the documents.</p></div></div>
+      <table class="t"><tr><th>Finding</th><th>Product</th><th>Status</th></tr>
+      {% for f in preview.flags %}<tr><td><div class="cell-title">{{ f.title }}</div></td><td class="mono small">{{ f.product or '—' }}</td><td>{{ pill(f.severity) }}</td></tr>{% endfor %}</table></div>
+    </div>
+  </div>
+</section>
+
+<section id="workflow" class="section">
+  <span class="chip">{{ icon('link') }}The workflow</span>
+  <h2>Follow the evidence.</h2><p>From the messy folder to a certificate a broker can sign and a passport an EU buyer can scan.</p>
+  <div class="cards3">
+    <div class="feat"><div class="ic">{{ icon('folder') }}</div><h3>Read the whole folder</h3><p>PDFs, scans, photos, spreadsheets and emails in English, French and Spanish. It learns who the company, suppliers and customers are, and sets junk and HR files aside.</p></div>
+    <div class="feat"><div class="ic">{{ icon('search') }}</div><h3>Trace every input</h3><p>Origin per supplier, lot and heat, regional value content as a range, suggested HS codes, and every place the website, invoices and certificates disagree.</p></div>
+    <div class="feat"><div class="ic">{{ icon('shield') }}</div><h3>Prove it once, reuse it twice</h3><p>The same verified facts fill the CUSMA certificate and the EU passport. A person approves what the AI proposes, and the data stays in the company’s own folder.</p></div>
+  </div>
+</section>
+
+<section id="portals" class="portals">
+  <div><span class="chip">{{ icon('users') }}Demo portals</span><h2 style="font-size:34px;margin:10px 0 8px">See it from each role.</h2>
+  <p class="muted" style="margin:0">Running on {{ companies|length }} fictitious manufacturers with the same code: {% for s,c in companies.items() %}{{ c.name.split('(')[0].strip() }}{% if not loop.last %} and {% endif %}{% endfor %}.</p></div>
+  <div class="roles">
+    {% for a in roles %}<form method="post" action="/login"><input type="hidden" name="email" value="{{a.email}}"><input type="hidden" name="password" value="{{a.password}}"><input type="hidden" name="next" value="">
+    <button class="btn">{{ a.short }} {{ icon('arrow') }}</button></form>{% endfor %}
+    {% for p in passports[:1] %}<a class="btn" style="border-radius:8px;justify-content:space-between" href="/dpp/{{p.pn}}?company={{p.slug}}">Public passport (QR) {{ icon('arrow') }}</a>{% endfor %}
+  </div>
+</section>
 </div>
-{% if accounts %}<p class="small mut">Demo: open either portal and pick a one-click account.</p>{% endif %}
-{% if passports %}<h2>Public Digital Product Passports (what a QR code opens)</h2><div class="grid">
-{% for p in passports %}<div class="card"><a href="/dpp/{{p.pn}}?company={{p.slug}}"><b>{{p.pn}}</b></a> <span class="small mut">· {{p.company}}</span><br>
-<a class="small" href="/dpp/{{p.pn}}?company={{p.slug}}&lang=fr">Français</a></div>{% endfor %}</div>{% endif %}
-<p class="small mut">K-Dub Hacks 2026 · Track 2 "Your Data, Working for You" · AI {{ 'on' if ai else 'off' }} · All companies shown are fictitious.</p>
 {% endblock %}
