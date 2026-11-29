@@ -12,7 +12,7 @@ __pycache__/
 .venv/
 .DS_Store
 
-# company databases: only the generated example is public
+# company databases shipped to the live demo (Avonbrook published with the team's agreement)
 deploy/db/*
 !deploy/db/lakeshore_fabrication.sqlite
-deploy/llm/
+!deploy/db/avonbrook.sqlite
