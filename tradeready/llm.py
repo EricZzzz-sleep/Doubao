@@ -230,19 +230,47 @@ def _retrieve(con, q, k=40):
     scored.sort(key=lambda x: -x[0])
     flags = [dict(r) for r in con.execute("SELECT key, severity, title, detail FROM flags WHERE status='open'")
              if any(w in fold(r["title"] + " " + r["detail"]) for w in words)]
-    return structured + [f for _, f in scored[:max(10, k - len(structured))]], flags[:8]
+    return structured + [f for _, f in scored[:max(10, k - len(structured))]], [f for f in flags if f["severity"] != "blocker"][:8]
+
+
+def _summary(con):
+    """What the app has already worked out, product by product: every part, its supplier, where each
+    delivered batch was made, and how much of the cost it is. Given to every question, so answers about
+    materials or countries never depend on the right word matching the right document."""
+    from . import analysis
+    prof, lines = Profile(con), []
+    for pn in analysis.trade_products(con) + analysis.passport_products(con):
+        p = analysis.product(con, pn) or {}
+        bom = analysis.bom(con, pn)
+        total = sum(b["ext_cost"] or 0 for b in bom) or None
+        need = "CUSMA certificate" if pn in analysis.trade_products(con) else "EU product passport"
+        lines.append(f"{pn} {p.get('name')} (customer {prof.short(p.get('customer'))}, {p.get('customer_country')}; needs {need}):")
+        for b in bom:
+            o = analysis.input_origin(con, b["input_pn"], b["uom"])
+            batches = ", ".join(f"{u['id'].replace('LOT:', 'batch ')} {u['country'] or 'unknown'}" for u in o["units"])
+            share = f", {100 * (b['ext_cost'] or 0) / total:.0f}% of material cost" if total else ""
+            lines.append(f"  - {b['input_pn']} {b['description']} from {prof.short(b['supplier']) if b['supplier'] else '?'}: "
+                         f"proven origin {', '.join(o['countries']) or 'none'} ({o['status']}){share}"
+                         + (f"; by batch: {batches}" if batches else "")
+                         + (f"; our own records claim {', '.join(sorted({c['value'] for c in o['claims']}))}" if o["claims"] else ""))
+    return "\n".join(lines)
 
 
 def ask(con, question):
     facts, flags = _retrieve(con, question)
     ctx = "\n".join(f"[#{f['id']}] ({f['kind']}) {f['subject']} · {f['attribute']} = {f['value']} — "
                     f"{f['doc_id'].rsplit('/', 1)[-1]}: \"{(f['snippet'] or '')[:140]}\"" for f in facts)
-    fl = "\n".join(f"- [{x['severity']}] {x['title']}" for x in flags)
+    blockers = [dict(r) for r in con.execute("SELECT key, severity, title FROM flags WHERE status='open' AND severity='blocker'")]
+    seen = {x["key"] for x in blockers}
+    fl = "\n".join(f"- [{x['severity']}] {x['title']}" for x in blockers + [x for x in flags if x["key"] not in seen])
     out = chat_json(
-        "Answer questions about a manufacturer's products and supply chain using ONLY the facts given. "
-        "Evidence outranks claims. Different lots of the same input can differ: mention every lot. Be concise "
-        "(under 120 words). Cite facts as [#id]. If the facts do not answer it, say what is missing.",
-        f"Question: {question}\n\nFacts:\n{ctx or '(none found)'}\n\nOpen issues:\n{fl or '(none)'}\n\n"
+        "Answer a busy factory owner's questions about their products and supply chain, using ONLY the product "
+        "summary, facts and open issues given. The product summary is already worked out from supplier documents: "
+        "trust it for where parts and batches come from. Supplier evidence outranks the company's own claims. "
+        "Batches of the same part can come from different countries: name each one. 2-4 short sentences in plain "
+        "words, under 110 words. Cite facts as [#id] when you use them. If something is not shown, say what is missing.",
+        f"Question: {question}\n\nProduct summary:\n{_summary(con)}\n\nFacts:\n{ctx or '(none found)'}\n\n"
+        f"Open issues:\n{fl or '(none)'}\n\n"
         'Return JSON: {"answer": "...", "cited": [ids], "confidence": "high|medium|low"}', 1500, key=ASK_API_KEY)
     valid = {f["id"] for f in facts}
     out["cited"] = [i for i in out.get("cited", []) if isinstance(i, int) and i in valid]
