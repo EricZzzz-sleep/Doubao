@@ -1,7 +1,7 @@
 {% from "ui.html" import icon, logo %}<!doctype html>
 <html lang="{{ lang|default('en') }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff"><title>{% block title %}{{ crumb|default('Home') }}{% endblock %} · TradeReady</title>
-<link rel="stylesheet" href="/static/app.css"></head><body>
+<link rel="stylesheet" href="/static/app.css?v={{ css_v }}"></head><body>
 <div class="shell">
 <aside class="side">
   <a class="brand" href="/">{{ logo() }}TradeReady</a>

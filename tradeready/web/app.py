@@ -32,6 +32,8 @@ SEV_ORDER = "CASE severity WHEN 'blocker' THEN 0 WHEN 'warning' THEN 1 ELSE 2 EN
 app = FastAPI(title="TradeReady API", version="1.0", description="Trade-ready product data with the company in control.")
 app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 tpl = Jinja2Templates(directory=str(HERE / "templates"))
+# version tag on the stylesheet so browsers fetch the new one after every change
+tpl.env.globals["css_v"] = __import__("hashlib").md5((HERE / "static" / "app.css").read_bytes()).hexdigest()[:8]
 
 
 # ------------------------------------------------------------------ access control
