@@ -339,12 +339,13 @@ def ask_page(request: Request, q: str = ""):
             try:
                 out = dict(llm.ask(con, q))
                 out["answer"] = re.sub(r"\s*\[#\d+\](?:\s*\[#\d+\])*", "", out.get("answer") or "")
-            except Exception as e:
-                out = {"answer": f"AI is not available: {str(e)[:120]}", "facts": []}
+            except Exception:
+                out = {"answer": "Ask could not generate an answer. Please try again later.", "facts": []}
     sugg = [f"Where do the inputs of {trade[-1]} come from, and which are unproven?"] if trade else []
     sugg += [f"Where was the metal in {p} melted or cast, lot by lot?" for p in dpps[:1]]
     sugg.append("Which supplier certificates have expired or are about to expire?")
-    return render(request, "ask.html", "ask", "Ask a question", q=q, out=out, suggestions=sugg)
+    return render(request, "ask.html", "ask", "Ask a question", q=q, out=out, suggestions=sugg,
+                  ai=llm.available(llm.ASK_API_KEY))
 
 
 # ------------------------------------------------------------------ add files: saved in the company's own folder, then re-read

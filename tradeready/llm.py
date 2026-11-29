@@ -44,8 +44,8 @@ MODEL = os.environ.get("TR_LLM_MODEL", "gpt-4o-mini")
 ASK_API_KEY = os.environ.get("TR_ASK_API_KEY", "") or API_KEY   # optional separate key for "Ask a question"
 
 
-def available() -> bool:
-    return bool(BASE_URL and API_KEY)
+def available(key=None) -> bool:
+    return bool(BASE_URL and (key or API_KEY))
 
 
 _clients = {}
@@ -64,8 +64,8 @@ def chat_json(system: str, user: str, max_tokens=1800, key=None) -> dict:
     cache = config.OUT_DIR / "cache" / "llm" / f"{digest}.json"
     if cache.exists():
         return json.loads(cache.read_text())
-    if not available():
-        raise RuntimeError("No LLM configured: set TR_LLM_BASE_URL and TR_LLM_API_KEY in .env")
+    if not available(key):
+        raise RuntimeError("No LLM endpoint or API key configured for this request")
     out, last = {}, ""
     for attempt in range(2):
         r = client(key).chat.completions.create(

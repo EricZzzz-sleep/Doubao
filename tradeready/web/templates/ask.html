@@ -3,7 +3,7 @@
 <div class="page-h"><h1>Ask a question</h1><p>Answers come only from your own documents, with links to the source.</p></div>
 <form class="card" style="padding:14px;display:flex;gap:10px" method="get"><input class="f" name="q" value="{{q}}" placeholder="e.g. Which supplier certificates have expired?" style="height:40px"><button class="btn primary square" style="height:40px">{{ icon('sparkle') }}Ask</button></form>
 {% if not q %}<div class="tabs" style="margin-top:12px">{% for s in suggestions %}<a href="/ask?q={{s|urlencode}}" style="border:1px solid var(--line-2)">{{s}}</a>{% endfor %}</div>{% endif %}
-{% if not ai %}<p class="small muted">AI is off on this server (set TR_LLM_BASE_URL and TR_LLM_API_KEY).</p>{% endif %}
+{% if not ai %}<p class="small muted">Ask is off on this server.</p>{% endif %}
 {% if out %}<div class="card" style="margin-top:16px"><div class="card-b" style="padding-top:18px"><div style="font-size:16px;line-height:1.6">{{ out.answer }}</div>
 {% if out.confidence %}<div style="margin-top:10px">{{ pill('info', out.confidence ~ ' confidence') }}</div>{% endif %}</div></div>
 <div class="card" style="margin-top:16px"><div class="card-h"><div><h3>Sources</h3></div></div><table class="t">
