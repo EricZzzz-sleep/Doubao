@@ -40,7 +40,7 @@ def _load_env():
 _load_env()
 BASE_URL = os.environ.get("TR_LLM_BASE_URL", "")
 API_KEY = os.environ.get("TR_LLM_API_KEY", "")
-MODEL = os.environ.get("TR_LLM_MODEL", "gpt-4o-mini")
+MODEL = os.environ.get("TR_LLM_MODEL", "spur-glm-5-3")
 ASK_API_KEY = os.environ.get("TR_ASK_API_KEY", "") or API_KEY   # optional separate key for "Ask a question"
 
 

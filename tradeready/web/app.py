@@ -206,13 +206,11 @@ def review_flag(request: Request, key: str = Form(...), decision: str = Form(...
 
 @app.get("/api/explain")
 def api_explain(key: str):
-    if not llm.available():
-        return {"error": "AI is off on this server."}
-    with db.connect() as con:
+    with db.connect() as con:      # prepared answers are served even when no AI key is configured
         try:
             return llm.explain_flag(con, key)
-        except Exception as e:  # model or network errors become a message, not a 500
-            return {"error": f"AI request failed: {str(e)[:120]}"}
+        except Exception as e:  # no key and nothing prepared, or a model/network error
+            return {"error": "AI is off on this server." if not llm.available() else f"AI request failed: {str(e)[:120]}"}
 
 
 @app.get("/product/{pn}", response_class=HTMLResponse)

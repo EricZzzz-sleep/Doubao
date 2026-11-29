@@ -7,7 +7,7 @@
   <div class="card"><div class="card-b prose" style="padding-top:18px"><div class="eyebrow">What’s wrong</div><p>{{ f.detail }}</p>
   {% if f.recommendation %}<div class="eyebrow" style="margin-top:14px">What to do</div><p>{{ f.recommendation }}</p>{% endif %}</div></div>
   <div class="card" id="ai"><div class="card-h"><div><h3>AI explanation and email</h3><p>Written by GLM from your documents. Read it before you send it.</p></div></div>
-  <div class="card-b"><div id="ai-out">{% if not ai %}<div class="small muted">AI is off on this server.</div>{% endif %}</div>
+  <div class="card-b"><div id="ai-out"></div>
   {% if ai %}<button class="btn sm" id="ai-btn" style="margin-top:10px">{{ icon('sparkle') }}Explain again</button>{% endif %}</div></div>
   {% if f.evidence %}<details class="card fold"><summary>See the {{ f.evidence|length }} document{{ 's' if f.evidence|length != 1 }} behind this</summary><div class="card-b">
   {% for e in f.evidence %}<div class="ev"><div class="k">{{ e.subject }}</div><div><div class="v">{{ e.value }}</div>{{ src(e) }}</div></div>{% endfor %}</div></details>{% endif %}
@@ -20,12 +20,13 @@
 <script>
 const b=document.getElementById('ai-btn'),o=document.getElementById('ai-out');
 function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
-b&&b.addEventListener('click',async()=>{b.disabled=true;o.innerHTML='<div class="small muted">The AI is reading the documents and writing the email…</div>';
+async function explain(){if(b)b.disabled=true;o.innerHTML='<div class="small muted">The AI is reading the documents and writing the email…</div>';
  try{const r=await fetch('/api/explain?key='+encodeURIComponent({{ f.key|tojson }}));const d=await r.json();
  if(d.error){o.innerHTML='<div class="small muted">'+esc(d.error)+'</div>';return}
  const e=d.email||{};o.innerHTML='<p>'+esc(d.explanation)+'</p><p class="small"><b>Why it matters:</b> '+esc(d.why_it_matters)+'</p>'+(d.next_step?'<p class="small"><b>Next step:</b> '+esc(d.next_step)+'</p>':'')+
  (e.body?'<div class="eyebrow" style="margin:16px 0 8px">Email to '+esc(e.to)+'</div><pre class="doc" id="em">Subject: '+esc(e.subject)+'\n\n'+esc(e.body)+'</pre><button class="btn sm primary" style="margin-top:8px" onclick="navigator.clipboard.writeText(document.getElementById(\'em\').innerText);this.textContent=\'Copied\'">Copy email</button>':'');
- }catch(err){o.innerHTML='<div class="small muted">The AI request failed.</div>'}finally{b.disabled=false}});
-if(b&&!b.disabled)b.click();
+ }catch(err){o.innerHTML='<div class="small muted">The AI request failed.</div>'}finally{if(b)b.disabled=false}}
+b&&b.addEventListener('click',explain);
+explain();
 </script>
 {% endblock %}
