@@ -4,6 +4,7 @@ Configure in .env (git-ignored) or the environment:
     TR_LLM_BASE_URL=https://.../v1
     TR_LLM_API_KEY=sk-...
     TR_LLM_MODEL=model-name
+    TR_ASK_API_KEY=sk-...        (optional: a separate key for "Ask a question")
 
 What it does (all optional; the rule-based pipeline works without it):
   * AI crawler: reads every relevant document (any language), writes an English summary and proposes facts.
@@ -40,33 +41,34 @@ _load_env()
 BASE_URL = os.environ.get("TR_LLM_BASE_URL", "")
 API_KEY = os.environ.get("TR_LLM_API_KEY", "")
 MODEL = os.environ.get("TR_LLM_MODEL", "gpt-4o-mini")
+ASK_API_KEY = os.environ.get("TR_ASK_API_KEY", "") or API_KEY   # optional separate key for "Ask a question"
 
 
 def available() -> bool:
     return bool(BASE_URL and API_KEY)
 
 
-_client = None
+_clients = {}
 
 
-def client():
-    global _client
-    if _client is None:
+def client(key=None):
+    key = key or API_KEY
+    if key not in _clients:
         from openai import OpenAI
-        _client = OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=120)
-    return _client
+        _clients[key] = OpenAI(base_url=BASE_URL, api_key=key, timeout=120)
+    return _clients[key]
 
 
-def chat_json(system: str, user: str, max_tokens=1800) -> dict:
-    key = hashlib.sha256(f"{MODEL}|{system}|{user}".encode()).hexdigest()
-    cache = config.OUT_DIR / "cache" / "llm" / f"{key}.json"
+def chat_json(system: str, user: str, max_tokens=1800, key=None) -> dict:
+    digest = hashlib.sha256(f"{MODEL}|{system}|{user}".encode()).hexdigest()
+    cache = config.OUT_DIR / "cache" / "llm" / f"{digest}.json"
     if cache.exists():
         return json.loads(cache.read_text())
     if not available():
         raise RuntimeError("No LLM configured: set TR_LLM_BASE_URL and TR_LLM_API_KEY in .env")
     out, last = {}, ""
     for attempt in range(2):
-        r = client().chat.completions.create(
+        r = client(key).chat.completions.create(
             model=MODEL, max_tokens=max_tokens, temperature=0,
             messages=[{"role": "system", "content": system + "\nReply with one JSON object only."},
                       {"role": "user", "content": user}],
@@ -241,7 +243,7 @@ def ask(con, question):
         "Evidence outranks claims. Different lots of the same input can differ: mention every lot. Be concise "
         "(under 120 words). Cite facts as [#id]. If the facts do not answer it, say what is missing.",
         f"Question: {question}\n\nFacts:\n{ctx or '(none found)'}\n\nOpen issues:\n{fl or '(none)'}\n\n"
-        'Return JSON: {"answer": "...", "cited": [ids], "confidence": "high|medium|low"}', 1500)
+        'Return JSON: {"answer": "...", "cited": [ids], "confidence": "high|medium|low"}', 1500, key=ASK_API_KEY)
     valid = {f["id"] for f in facts}
     out["cited"] = [i for i in out.get("cited", []) if isinstance(i, int) and i in valid]
     out["facts"] = [f for f in facts if f["id"] in out["cited"]]
